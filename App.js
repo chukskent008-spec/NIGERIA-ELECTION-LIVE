@@ -120,6 +120,73 @@ function ReportCenter({user}) {
 }
 
 
+
+function OfficialUpdatePublisher({user}) {
+  const [sources,setSources] = useState([]);
+  const [sourceId,setSourceId] = useState('');
+  const [kind,setKind] = useState('official_notice');
+  const [headline,setHeadline] = useState('');
+  const [summary,setSummary] = useState('');
+  const [stateName,setStateName] = useState('Lagos');
+  const [verificationNote,setVerificationNote] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState('');
+
+  const loadSources = async () => {
+    if (!supabase) return;
+    const {data,error} = await supabase.from('sources').select('id,name,url,source_type').eq('is_active',true).order('name');
+    if (error) setMessage('Could not load trusted sources: '+error.message);
+    else {
+      setSources(data || []);
+      if (!sourceId && data?.length) setSourceId(data[0].id);
+    }
+  };
+  React.useEffect(() => { loadSources(); }, [user?.id]);
+
+  const publish = async () => {
+    if (!supabase || busy) return;
+    const source = sources.find(item => item.id === sourceId);
+    if (!source) { setMessage('Choose a registered source first.'); return; }
+    if (headline.trim().length < 8 || summary.trim().length < 20 || verificationNote.trim().length < 8) {
+      setMessage('Headline must be at least 8 characters, summary 20, and verification note 8.');
+      return;
+    }
+    setBusy(true); setMessage('');
+    const now = new Date().toISOString();
+    const {error} = await supabase.from('updates').insert({
+      kind, headline:headline.trim(), summary:summary.trim(),
+      state_name:stateName, source_id:source.id, source_url:source.url,
+      observed_at:now, published_at:now, status:'published',
+      verification_note:verificationNote.trim()
+    });
+    setBusy(false);
+    if (error) setMessage('Publication failed: '+error.message);
+    else {
+      setMessage('Published successfully. The update is now eligible for the public website and app feed.');
+      setHeadline(''); setSummary(''); setVerificationNote('');
+    }
+  };
+
+  return <Panel title="Publish a verified official update">
+    <Text style={s.panelText}>Use this only after checking the original source. Every public item records its source, publication time and verification note. Do not enter rumours, projections as official results, or unverified incident claims.</Text>
+    <Text style={s.formLabel}>UPDATE TYPE</Text>
+    <View style={s.choiceWrap}>{[['official_notice','Official notice'],['irev_upload','IReV upload'],['media_report','Media report'],['observer_report','Observer report'],['incident','Incident'],['turnout','Turnout'],['result','Result']].map(([value,label])=><TouchableOpacity key={value} onPress={()=>setKind(value)} style={[s.choiceChip,kind===value&&s.choiceActive]}><Text style={[s.choiceText,kind===value&&s.choiceTextActive]}>{label}</Text></TouchableOpacity>)}</View>
+    <Text style={s.formLabel}>REGISTERED SOURCE</Text>
+    <View style={s.choiceWrap}>{sources.map(source=><TouchableOpacity key={source.id} onPress={()=>setSourceId(source.id)} style={[s.choiceChip,sourceId===source.id&&s.choiceActive]}><Text style={[s.choiceText,sourceId===source.id&&s.choiceTextActive]}>{source.name}</Text></TouchableOpacity>)}</View>
+    <Text style={s.formLabel}>STATE / FCT</Text>
+    <View style={s.choiceWrap}>{stateDirectory.map(item=><TouchableOpacity key={item.name} onPress={()=>setStateName(item.name)} style={[s.choiceChip,stateName===item.name&&s.choiceActive]}><Text style={[s.choiceText,stateName===item.name&&s.choiceTextActive]}>{item.name}</Text></TouchableOpacity>)}</View>
+    <Text style={s.formLabel}>HEADLINE</Text>
+    <TextInput value={headline} onChangeText={setHeadline} placeholder="Clear factual headline" placeholderTextColor="#6F8979" maxLength={180} style={s.formInput}/>
+    <Text style={s.formLabel}>SUMMARY</Text>
+    <TextInput value={summary} onChangeText={setSummary} placeholder="Summarise what the source confirms…" placeholderTextColor="#6F8979" multiline maxLength={3000} style={[s.formInput,s.formTextArea]}/>
+    <Text style={s.formLabel}>VERIFICATION NOTE</Text>
+    <TextInput value={verificationNote} onChangeText={setVerificationNote} placeholder="Explain what was checked and how this item was verified." placeholderTextColor="#6F8979" multiline maxLength={1000} style={[s.formInput,s.formTextArea]}/>
+    <TouchableOpacity disabled={busy || !sources.length} onPress={publish} style={[s.primaryButton,(busy || !sources.length)&&s.disabledButton]}><Text style={s.primaryButtonText}>{busy?'PUBLISHING…':'PUBLISH VERIFIED UPDATE'}</Text></TouchableOpacity>
+    {!!message && <Text style={s.formMessage}>{message}</Text>}
+    <TouchableOpacity onPress={loadSources} style={s.secondaryButton}><Text style={s.secondaryButtonText}>REFRESH SOURCE LIST</Text></TouchableOpacity>
+  </Panel>;
+}
+
 function AdminControlRoom({user}) {
   const [isAdmin,setIsAdmin] = useState(false);
   const [checking,setChecking] = useState(true);
@@ -169,6 +236,7 @@ function AdminControlRoom({user}) {
   const statusOptions = [['pending_review','Pending'],['under_review','Under review'],['verified','Verified'],['disputed','Disputed'],['rejected','Rejected']];
   return <View>
     <SectionTitle right="AUTHORISED REVIEWERS">REPORT CONTROL ROOM</SectionTitle>
+    <OfficialUpdatePublisher user={user}/>
     <Panel title="Private moderation queue">
       <Text style={s.panelText}>Only authorised reviewers can access these submissions. Marking a report verified does not publish it to the public feed.</Text>
       <View style={s.choiceWrap}>{[['pending_review','Pending'],['under_review','Reviewing'],['verified','Verified'],['disputed','Disputed'],['rejected','Rejected'],['all','All']].map(([value,label])=><TouchableOpacity key={value} onPress={()=>setFilter(value)} style={[s.choiceChip,filter===value&&s.choiceActive]}><Text style={[s.choiceText,filter===value&&s.choiceTextActive]}>{label}</Text></TouchableOpacity>)}</View>
