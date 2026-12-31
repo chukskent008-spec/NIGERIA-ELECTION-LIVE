@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar, StyleSheet, Linking } from 'react-native';
 import { stateDirectory, zones } from './src/data/states';
 import { electionSchedule } from './src/data/election';
+import { supabase, isSupabaseConfigured } from './src/lib/supabase';
 
 const tabs = ['Overview', 'States', 'Results', 'Incidents', 'Sources'];
 
@@ -16,9 +17,38 @@ export default function App() {
   const [tab, setTab] = useState('Overview');
   const [selectedState, setSelectedState] = useState('Lagos');
   const [query, setQuery] = useState('');
+  const [publishedUpdates, setPublishedUpdates] = useState([]);
+  const [connectionState, setConnectionState] = useState(isSupabaseConfigured ? 'loading' : 'not_configured');
+  const [lastRefresh, setLastRefresh] = useState(null);
   const selected = stateDirectory.find(item => item.name === selectedState) || stateDirectory[24];
   const filtered = useMemo(() => stateDirectory.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())), [query]);
 
+  React.useEffect(() => {
+    let active = true;
+    async function loadPublishedUpdates() {
+      if (!isSupabaseConfigured || !supabase) { setConnectionState('not_configured'); return; }
+      setConnectionState('loading');
+      const { data, error } = await supabase
+        .from('updates')
+        .select('id,kind,headline,summary,state_name,lga_name,source_url,observed_at,published_at,verification_note')
+        .eq('status', 'published')
+        .order('published_at', { ascending: false })
+        .limit(40);
+      if (!active) return;
+      if (error) { setConnectionState('error'); return; }
+      setPublishedUpdates(data || []);
+      setLastRefresh(new Date());
+      setConnectionState('connected');
+    }
+    loadPublishedUpdates();
+    return () => { active = false; };
+  }, []);
+
+  const visibleUpdates = publishedUpdates.filter(item => {
+    if (tab === 'Results') return item.kind === 'result';
+    if (tab === 'Incidents') return item.kind === 'incident';
+    return true;
+  });
   const heading = {Overview:'Stay informed.',States:'Explore states.',Results:'Follow results.',Incidents:'Track incidents.',Sources:'Know the sources.'}[tab];
   return (
     <SafeAreaView style={s.safe}>
@@ -31,7 +61,8 @@ export default function App() {
         <Text style={s.eyebrow}>NATIONWIDE ELECTION WATCH</Text>
         <Text style={s.heading}>{heading}</Text>
         <Text style={s.description}>Independent election information for every Nigerian. Verified updates, clearly sourced.</Text>
-        <View style={s.notice}><Text style={s.noticeIcon}>ⓘ</Text><Text style={s.noticeText}>PRE-ELECTION MODE · No live results, turnout figures or incident alerts are currently being reported. Published updates must show their source and verification status.</Text></View>
+        <View style={s.notice}><Text style={s.noticeIcon}>ⓘ</Text><Text style={s.noticeText}>INFORMATION INTEGRITY · Only updates approved for publication are requested from the database. No unverified reports or invented figures are displayed.</Text></View>
+        <View style={s.connectionCard}><View style={[s.connectionDot,{backgroundColor:connectionState === 'connected' ? '#48C98C' : connectionState === 'error' ? '#E5A45D' : '#D7B85A'}]}/><View style={{flex:1}}><Text style={s.connectionTitle}>{connectionState === 'connected' ? 'DATABASE CONNECTED' : connectionState === 'loading' ? 'CHECKING DATABASE…' : connectionState === 'error' ? 'DATABASE CONNECTION ISSUE' : 'DATABASE NOT CONFIGURED'}</Text><Text style={s.connectionText}>{connectionState === 'connected' ? `${publishedUpdates.length} published updates available${lastRefresh ? ` · refreshed ${lastRefresh.toLocaleTimeString()}` : ''}` : connectionState === 'error' ? 'Could not load published updates. Please check the app connection settings.' : connectionState === 'loading' ? 'Checking for approved election information.' : 'Add the project URL and publishable key to the Expo build environment.'}</Text></View></View>
 
         {tab === 'Overview' && <>
           <SectionTitle right="INEC PUBLISHED DATES">2027 ELECTION SCHEDULE</SectionTitle>
@@ -47,6 +78,9 @@ export default function App() {
             <View style={s.metric}><Text style={s.metricLabel}>COVERAGE</Text><Text style={s.metricValue}>37</Text><Text style={s.metricFoot}>States & FCT</Text></View>
             <View style={s.metric}><Text style={s.metricLabel}>LIVE RESULTS</Text><Text style={s.metricValue}>—</Text><Text style={s.metricFoot}>Not available yet</Text></View>
           </View>
+          <SectionTitle right={`${publishedUpdates.length} PUBLISHED`}>LATEST VERIFIED UPDATES</SectionTitle>
+          {connectionState === 'connected' && publishedUpdates.length === 0 ? <Panel title="No published updates yet"><Text style={s.panelText}>When approved information is published by the moderation team, it will appear here with its source and timestamp.</Text></Panel> : null}
+          {connectionState === 'connected' && publishedUpdates.slice(0,5).map(item => <View key={item.id} style={s.updateCard}><Text style={s.updateKind}>{String(item.kind).replace(/_/g,' ').toUpperCase()} · PUBLISHED</Text><Text style={s.updateHeadline}>{item.headline}</Text><Text style={s.updateSummary}>{item.summary}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,item.published_at ? new Date(item.published_at).toLocaleString() : null].filter(Boolean).join(' · ')}</Text><Text style={s.updateSource}>{item.source_url}</Text></View>)}
           <SectionTitle right="6 ZONES">GEOGRAPHICAL REACH</SectionTitle>
           <View style={s.zoneWrap}>{zones.filter(z => z !== 'Federal Capital Territory').map(z => <View key={z} style={s.zoneChip}><Text style={s.zoneText}>{z}</Text></View>)}</View>
           <Panel title="Your national dashboard"><Text style={s.panelText}>Explore state profiles, follow verified election information and review how reports are checked. This prototype currently uses a local state directory; live election feeds have not yet been connected.</Text><View style={s.panelRule}/><Text style={s.panelTag}>INDEPENDENT • NON-PARTISAN • TRANSPARENT</Text></Panel>
@@ -64,7 +98,8 @@ export default function App() {
 
         {tab === 'Results' && <>
           <SectionTitle right="NO FIGURES PUBLISHED">RESULTS CENTRE</SectionTitle>
-          <Panel title="Results are not available"><Text style={s.panelText}>This app is in pre-election mode. It will not display invented or estimated figures as official results.</Text></Panel>
+          <Panel title={visibleUpdates.length ? 'Published result updates' : 'No published result updates'}><Text style={s.panelText}>{connectionState !== 'connected' ? 'Connect the app to the database to check for published result updates.' : visibleUpdates.length ? 'These are published result-related updates. Check each source and declaration label before treating information as an official result.' : 'No result updates have been published. The app will not display invented or estimated figures as official results.'}</Text></Panel>
+          {connectionState === 'connected' && visibleUpdates.map(item => <View key={item.id} style={s.updateCard}><Text style={s.updateKind}>RESULT UPDATE · PUBLISHED</Text><Text style={s.updateHeadline}>{item.headline}</Text><Text style={s.updateSummary}>{item.summary}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,item.published_at ? new Date(item.published_at).toLocaleString() : null].filter(Boolean).join(' · ')}</Text><Text style={s.updateSource}>{item.source_url}</Text></View>)}
           <Text style={s.subheading}>HOW RESULTS WILL BE LABELLED</Text>
           <View style={s.statusRow}><View style={[s.statusDot,{backgroundColor:'#48C98C'}]}/><View style={s.statusCopy}><Text style={s.statusTitle}>Officially declared</Text><Text style={s.statusText}>Results attributed to the authorised electoral body.</Text></View></View>
           <View style={s.statusRow}><View style={[s.statusDot,{backgroundColor:'#D7B85A'}]}/><View style={s.statusCopy}><Text style={s.statusTitle}>Uploaded document</Text><Text style={s.statusText}>Polling-unit or collation document upload, not automatically a final declaration.</Text></View></View>
@@ -73,7 +108,8 @@ export default function App() {
 
         {tab === 'Incidents' && <>
           <SectionTitle right="NO ACTIVE REPORTS">INCIDENT CENTRE</SectionTitle>
-          <Panel title="No verified incident reports"><Text style={s.panelText}>There are no incident reports available in this prototype. Reports will only be shown with a location, timestamp, source and verification label.</Text></Panel>
+          <Panel title={visibleUpdates.length ? 'Published incident updates' : 'No published incident reports'}><Text style={s.panelText}>{connectionState !== 'connected' ? 'Connect the app to the database to check for published incident reports.' : visibleUpdates.length ? 'Only reports approved for publication are shown below.' : 'No incident reports have been published. Reports must pass review before appearing here.'}</Text></Panel>
+          {connectionState === 'connected' && visibleUpdates.map(item => <View key={item.id} style={s.updateCard}><Text style={s.updateKind}>INCIDENT · PUBLISHED</Text><Text style={s.updateHeadline}>{item.headline}</Text><Text style={s.updateSummary}>{item.summary}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,item.observed_at ? `Observed ${new Date(item.observed_at).toLocaleString()}` : null].filter(Boolean).join(' · ')}</Text><Text style={s.updateSource}>{item.source_url}</Text></View>)}
           <Text style={s.subheading}>REPORT REVIEW STAGES</Text>
           {['Received — awaiting checks','Corroborating — evidence being reviewed','Verified — supported by reliable evidence','Disputed or false — clearly marked'].map((v,i) => <View key={v} style={s.reviewRow}><Text style={s.reviewNumber}>0{i+1}</Text><Text style={s.reviewText}>{v}</Text></View>)}
           <Text style={s.smallNote}>No public user-submitted incident form is enabled yet. This avoids publishing unmoderated claims.</Text>
@@ -82,6 +118,7 @@ export default function App() {
         {tab === 'Sources' && <>
           <SectionTitle right="TRANSPARENCY POLICY">SOURCE & VERIFICATION</SectionTitle>
           <Panel title="Where information should come from"><Text style={s.panelText}>Election information will be collected from primary official publications and clearly attributed credible reporting. Each item must retain its source link and publication or observation time.</Text></Panel>
+          <Panel title="Database connection"><Text style={s.panelText}>{connectionState === 'connected' ? 'The app can read published updates from Supabase.' : connectionState === 'error' ? 'The database could not be reached. Check the configured URL, publishable key and table policies.' : 'The app will show database status here after its Expo environment is configured.'}</Text></Panel>
           {[
             ['INEC','Official notices, guidelines, declared results and electoral updates.'],
             ['IReV','Uploaded result-sheet images. An upload is not the same as final official declaration.'],
@@ -111,5 +148,5 @@ const s = StyleSheet.create({
  subheading:{fontSize:10,color:'#D7B85A',fontWeight:'900',letterSpacing:1,marginTop:24,marginBottom:12},statusRow:{flexDirection:'row',gap:11,alignItems:'flex-start',paddingVertical:11,borderBottomWidth:1,borderBottomColor:'#183326'},statusDot:{width:9,height:9,borderRadius:5,marginTop:4},statusCopy:{flex:1},statusTitle:{fontSize:12,color:'#EAF1EC',fontWeight:'800'},statusText:{fontSize:10,color:'#92A99A',lineHeight:16,marginTop:3},
  reviewRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#183326'},reviewNumber:{color:'#D7B85A',fontSize:10,fontWeight:'900'},reviewText:{color:'#C5D4CA',fontSize:11,fontWeight:'600'},smallNote:{color:'#779081',fontSize:9,lineHeight:15,marginTop:15},
  sourceCard:{backgroundColor:'#102219',borderWidth:1,borderColor:'#234332',borderRadius:12,padding:13,marginTop:9},sourceName:{fontSize:12,color:'#F2F7F3',fontWeight:'900'},sourceDesc:{fontSize:10,color:'#9FB1A5',lineHeight:16,marginTop:4},
- footer:{textAlign:'center',color:'#587364',fontSize:7,letterSpacing:.8,marginTop:28},nav:{height:64,backgroundColor:'#0A1911',borderTopWidth:1,borderTopColor:'#193329',flexDirection:'row',paddingHorizontal:3,paddingTop:7,paddingBottom:6},navItem:{flex:1,alignItems:'center',gap:7},navLine:{width:19,height:3,borderRadius:2,backgroundColor:'transparent'},navLineActive:{backgroundColor:'#48C98C'},navText:{fontSize:8,color:'#718879',fontWeight:'700'},navTextActive:{color:'#F1F6F2'}
+ connectionCard:{marginTop:12,backgroundColor:'#0D1D15',borderWidth:1,borderColor:'#234332',borderRadius:12,padding:12,flexDirection:'row',alignItems:'flex-start',gap:9},connectionDot:{width:8,height:8,borderRadius:4,marginTop:4},connectionTitle:{fontSize:9,color:'#EAF1EC',fontWeight:'900',letterSpacing:.8},connectionText:{fontSize:9,color:'#91A79A',lineHeight:14,marginTop:4},updateCard:{marginTop:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332',borderRadius:12,padding:13},updateKind:{fontSize:8,color:'#D7B85A',fontWeight:'900',letterSpacing:.8},updateHeadline:{fontSize:13,color:'#F2F7F3',fontWeight:'800',marginTop:6},updateSummary:{fontSize:10,color:'#A6B7AC',lineHeight:16,marginTop:5},updateMeta:{fontSize:8,color:'#82998B',marginTop:8},updateSource:{fontSize:8,color:'#56D99A',marginTop:5},footer:{textAlign:'center',color:'#587364',fontSize:7,letterSpacing:.8,marginTop:28},nav:{height:64,backgroundColor:'#0A1911',borderTopWidth:1,borderTopColor:'#193329',flexDirection:'row',paddingHorizontal:3,paddingTop:7,paddingBottom:6},navItem:{flex:1,alignItems:'center',gap:7},navLine:{width:19,height:3,borderRadius:2,backgroundColor:'transparent'},navLineActive:{backgroundColor:'#48C98C'},navText:{fontSize:8,color:'#718879',fontWeight:'700'},navTextActive:{color:'#F1F6F2'}
 });
