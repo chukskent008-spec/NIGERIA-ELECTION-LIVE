@@ -1,6 +1,8 @@
 const fs = require('fs');
 const statesSource = fs.readFileSync('src/data/states.js', 'utf8');
 const electionSource = fs.readFileSync('src/data/election.js', 'utf8');
+const schema = fs.readFileSync('supabase/migrations/0001_initial_schema.sql', 'utf8');
+const backendGuide = fs.readFileSync('docs/BACKEND_SETUP.md', 'utf8');
 
 const stateCount = (statesSource.match(/\{name:/g) || []).length;
 const expectedZones = ['North Central', 'North East', 'North West', 'South East', 'South South', 'South West'];
@@ -10,7 +12,12 @@ const checks = [
   [missingZones.length === 0, 'All six geopolitical zones are represented'],
   [electionSource.includes('2027-01-16'), 'Presidential and National Assembly date is present'],
   [electionSource.includes('2027-02-06'), 'Governorship and State Assembly date is present'],
-  [electionSource.includes('https://www.inecnigeria.org/elections/calendar'), 'Official INEC calendar source is present']
+  [electionSource.includes('https://www.inecnigeria.org/elections/calendar'), 'Official INEC calendar source is present'],
+  [schema.includes("default 'pending_review'"), 'New updates require moderation by default'],
+  [schema.includes('enable row level security'), 'Row Level Security is enabled on backend tables'],
+  [schema.includes("status = 'published'"), 'Public update reads are restricted to published records'],
+  [schema.includes('No anon/authenticated INSERT'), 'Public clients are not granted direct write access'],
+  [backendGuide.includes('service-role key'), 'Backend guide documents server-only privileged credentials']
 ];
 
 let failed = false;
