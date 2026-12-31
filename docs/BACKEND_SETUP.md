@@ -23,3 +23,14 @@ The first backend target is Supabase (Postgres + Row Level Security). This repos
 ## Current limitations
 
 The migration is a database foundation, not a live INEC/IReV integration. No election feed is connected and no live data is being claimed. Source ingestion, administrator authentication, moderation screens, audit logging, rate limits and push notifications remain to be implemented.
+
+## Citizen report intake (migration 0002)
+
+After applying `0001_initial_schema.sql`, run `0002_citizen_report_intake.sql` in the Supabase SQL Editor.
+
+- Reports are private submissions and are not part of the public updates feed.
+- Only signed-in users can submit; anonymous submissions are deliberately disabled.
+- A user can read only their own submissions. Users cannot edit or delete submissions after sending.
+- Every submission starts as `pending_review`. Only a trusted moderation service can review it and create a separate public update after verification.
+- Do not ask reporters for voter names, phone numbers, voter-card details, biometrics or exact home addresses. Do not expose raw evidence publicly.
+- The app's citizen-report form must remain unavailable until Supabase authentication and server-side abuse controls are configured.
