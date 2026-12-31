@@ -29,6 +29,7 @@ create policy "Admins can create sourced election updates"
     and status in ('draft','verified','published')
     and length(trim(headline)) between 8 and 180
     and length(trim(summary)) between 20 and 3000
+    and verification_note is not null
     and length(trim(verification_note)) >= 8
     and (status <> 'published' or published_at is not null)
   );
