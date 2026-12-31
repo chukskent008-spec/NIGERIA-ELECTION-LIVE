@@ -63,3 +63,14 @@ values ('PASTE-CONFIRMED-AUTH-USER-UUID-HERE', 'administrator', true);
 Find the UUID in Supabase Dashboard → Authentication → Users. Never use an email address in place of the UUID. Do not grant admin access to an account unless its owner is trusted and identity-checked.
 
 The Control Room tab is visible in the app, but the database denies access unless the signed-in account has an active row in `election_admins`. Role assignment is deliberately unavailable from the mobile app. Moderation changes are audit-logged; submitted report content is immutable. Marking a report verified does not publish it. Public publication must remain a separate trusted workflow with source/corroboration checks and redaction.
+
+
+## Official sources and admin publishing (migration 0005)
+
+After applying migrations 0001–0004, run `supabase/migrations/0005_official_sources_and_admin_publishing.sql` in the Supabase SQL Editor.
+
+This registers the official INEC website, INEC press releases, the 2027 election update hub and the INEC voter services portal. It grants public read access to active source records and gives only active election administrators permission to create/edit sourced updates. Each change is written to `election_update_audit`.
+
+The mobile Control Room now includes a **Publish a verified official update** panel. It is shown only to accounts already provisioned in `election_admins`. Select a registered source, choose the information type and state, add the headline and summary, and explain the verification checks. Publishing is immediate, so use it only after a human has checked the original source.
+
+The public website continues to show only rows with `status = 'published'`. This is a human-reviewed publishing workflow, not automatic INEC or IReV ingestion. Do not imply that the site monitors every source automatically.
