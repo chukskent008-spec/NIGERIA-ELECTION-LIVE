@@ -4,7 +4,7 @@ import { stateDirectory, zones } from './src/data/states';
 import { electionSchedule } from './src/data/election';
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
 
-const tabs = ['Overview', 'States', 'Results', 'Incidents', 'Report', 'Sources'];
+const tabs = ['Overview', 'States', 'Results', 'Incidents', 'Report', 'Control Room', 'Sources'];
 
 function SectionTitle({children, right}) {
   return <View style={s.sectionHead}><Text style={s.sectionTitle}>{children}</Text>{right ? <Text style={s.sectionMeta}>{right}</Text> : null}</View>;
@@ -119,6 +119,81 @@ function ReportCenter({user}) {
   </View>;
 }
 
+
+function AdminControlRoom({user}) {
+  const [isAdmin,setIsAdmin] = useState(false);
+  const [checking,setChecking] = useState(true);
+  const [reports,setReports] = useState([]);
+  const [selected,setSelected] = useState(null);
+  const [note,setNote] = useState('');
+  const [filter,setFilter] = useState('pending_review');
+  const [message,setMessage] = useState('');
+  const [busy,setBusy] = useState(false);
+
+  const load = async () => {
+    if (!supabase || !user) { setChecking(false); return; }
+    setChecking(true);
+    const role = await supabase.from('election_admins').select('role,is_active').eq('user_id',user.id).maybeSingle();
+    if (role.error || !role.data || !role.data.is_active) {
+      setIsAdmin(false); setChecking(false); return;
+    }
+    setIsAdmin(true);
+    const result = await supabase.from('citizen_report_submissions')
+      .select('id,category,state_name,lga_name,description,status,created_at,reviewer_note,reviewed_at')
+      .order('created_at',{ascending:false}).limit(100);
+    if (result.error) setMessage('Could not load review queue: '+result.error.message);
+    else setReports(result.data || []);
+    setChecking(false);
+  };
+  React.useEffect(() => { load(); }, [user?.id]);
+
+  const changeStatus = async (report,nextStatus) => {
+    if (!supabase || !isAdmin || busy) return;
+    setBusy(true); setMessage('');
+    const {error} = await supabase.from('citizen_report_submissions')
+      .update({status:nextStatus,reviewer_note:note.trim() || null})
+      .eq('id',report.id);
+    setBusy(false);
+    if (error) setMessage('Review update failed: '+error.message);
+    else {
+      setMessage('Review saved. This report remains private; approval here does not publish it.');
+      setSelected(null); setNote(''); await load();
+    }
+  };
+
+  if (!user) return <Panel title="Administrator sign-in required"><Text style={s.panelText}>Sign in with an account that has been explicitly authorised by the project owner in Supabase.</Text></Panel>;
+  if (checking) return <Panel title="Checking administrator access"><Text style={s.panelText}>Verifying your assigned role securely.</Text></Panel>;
+  if (!isAdmin) return <Panel title="Restricted control room"><Text style={s.panelText}>This account has not been authorised as an election reviewer. Administrator access cannot be requested or granted from this screen.</Text></Panel>;
+
+  const visible = reports.filter(item => filter === 'all' || item.status === filter);
+  const statusOptions = [['pending_review','Pending'],['under_review','Under review'],['verified','Verified'],['disputed','Disputed'],['rejected','Rejected']];
+  return <View>
+    <SectionTitle right="AUTHORISED REVIEWERS">REPORT CONTROL ROOM</SectionTitle>
+    <Panel title="Private moderation queue">
+      <Text style={s.panelText}>Only authorised reviewers can access these submissions. Marking a report verified does not publish it to the public feed.</Text>
+      <View style={s.choiceWrap}>{[['pending_review','Pending'],['under_review','Reviewing'],['verified','Verified'],['disputed','Disputed'],['rejected','Rejected'],['all','All']].map(([value,label])=><TouchableOpacity key={value} onPress={()=>setFilter(value)} style={[s.choiceChip,filter===value&&s.choiceActive]}><Text style={[s.choiceText,filter===value&&s.choiceTextActive]}>{label}</Text></TouchableOpacity>)}</View>
+      <Text style={s.formMessage}>{reports.length} reports loaded · {visible.length} shown</Text>
+      <TouchableOpacity onPress={load} style={s.secondaryButton}><Text style={s.secondaryButtonText}>REFRESH QUEUE</Text></TouchableOpacity>
+    </Panel>
+    {!!message && <Text style={s.formMessage}>{message}</Text>}
+    {visible.length===0 ? <Panel title="No reports in this view"><Text style={s.panelText}>New private submissions will appear here after users send them.</Text></Panel> : visible.map(report=><View key={report.id} style={s.updateCard}>
+      <Text style={s.updateKind}>{report.status.replace(/_/g,' ').toUpperCase()}</Text>
+      <Text style={s.updateHeadline}>{reportCategories.find(x=>x[0]===report.category)?.[1] || report.category}</Text>
+      <Text style={s.updateMeta}>{[report.state_name,report.lga_name,new Date(report.created_at).toLocaleString()].filter(Boolean).join(' · ')}</Text>
+      <Text style={s.updateSummary}>{report.description}</Text>
+      {report.reviewer_note ? <Text style={s.updateMeta}>Previous note: {report.reviewer_note}</Text> : null}
+      <TouchableOpacity onPress={()=>{setSelected(selected?.id===report.id?null:report);setNote(report.reviewer_note||'');}} style={s.secondaryButton}><Text style={s.secondaryButtonText}>{selected?.id===report.id?'CLOSE REVIEW':'REVIEW REPORT'}</Text></TouchableOpacity>
+      {selected?.id===report.id ? <>
+        <Text style={s.formLabel}>INTERNAL REVIEW NOTE</Text>
+        <TextInput value={note} onChangeText={setNote} placeholder="Record verification steps or reason for decision" placeholderTextColor="#6F8979" multiline maxLength={1000} style={[s.formInput,s.formTextArea]}/>
+        <Text style={s.formLabel}>SET REVIEW STATUS</Text>
+        <View style={s.choiceWrap}>{statusOptions.map(([value,label])=><TouchableOpacity disabled={busy} key={value} onPress={()=>changeStatus(report,value)} style={[s.choiceChip,report.status===value&&s.choiceActive]}><Text style={[s.choiceText,report.status===value&&s.choiceTextActive]}>{label}</Text></TouchableOpacity>)}</View>
+        <Text style={s.formMessage}>All changes are audit-logged. Public publication requires a separate trusted process.</Text>
+      </>:null}
+    </View>)}
+  </View>;
+}
+
 function NationalMap({selectedState, onSelect, updates}) {
   const groups = [
     ['North West', ['Jigawa','Kaduna','Kano','Katsina','Kebbi','Sokoto','Zamfara']],
@@ -189,7 +264,7 @@ export default function App() {
     if (tab === 'Incidents') return item.kind === 'incident';
     return true;
   });
-  const heading = {Overview:'Stay informed.',States:'Explore states.',Results:'Follow results.',Incidents:'Track incidents.',Sources:'Know the sources.',Report:'Submit a report.'}[tab];
+  const heading = {Overview:'Stay informed.',States:'Explore states.',Results:'Follow results.',Incidents:'Track incidents.',Sources:'Know the sources.',Report:'Submit a report.','Control Room':'Review reports securely.'}[tab];
   return (
     <SafeAreaView style={s.safe}>
       <StatusBar barStyle="light-content" backgroundColor="#07130F" />
@@ -260,6 +335,8 @@ export default function App() {
         </>}
 
         {tab === 'Report' && <ReportCenter user={sessionUser} />}
+
+        {tab === 'Control Room' && <AdminControlRoom user={sessionUser} />}
 
         {tab === 'Sources' && <>
           <SectionTitle right="TRANSPARENCY POLICY">SOURCE & VERIFICATION</SectionTitle>
