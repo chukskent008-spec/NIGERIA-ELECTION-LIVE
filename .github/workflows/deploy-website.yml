@@ -33,7 +33,34 @@ jobs:
           SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          node -e 'require("fs").writeFileSync("web/config.js", "window.NEL_CONFIG = " + JSON.stringify({url:process.env.SUPABASE_URL || "",key:process.env.SUPABASE_PUBLISHABLE_KEY || ""}) + ";\n")'
+          node -e 'require("fs").writeFileSync("web/config.js", "window.NEL_CONFIG = " + JSON.stringify({url:process.env.SUPABASE_URL || "",key:process.env.SUPABASE_PUBLISHABLE_KEY || ""}) + ";\\n")'
+
+      - name: Diagnose public Supabase connection
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          const url = process.env.SUPABASE_URL || '';
+          const key = process.env.SUPABASE_PUBLISHABLE_KEY || '';
+          console.log('Project URL present:', Boolean(url));
+          console.log('Key present:', Boolean(key));
+          console.log('Publishable key format:', key.startsWith('sb_publishable_') ? 'valid prefix' : 'unexpected prefix');
+          if (!url || !key) {
+            console.log('Diagnostic stopped: missing URL or key.');
+            process.exit(0);
+          }
+          try {
+            const endpoint = url.replace(/\\/$/, '') + '/rest/v1/updates?select=id&limit=1';
+            const response = await fetch(endpoint, { headers: { apikey: key } });
+            const body = await response.text();
+            console.log('Supabase table-route HTTP status:', response.status);
+            if (!response.ok) console.log('Supabase response:', body.slice(0, 500));
+            else console.log('Supabase table route accepted the publishable key.');
+          } catch (error) {
+            console.log('Supabase probe failed:', error.message);
+          }
+          NODE
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
