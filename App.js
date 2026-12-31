@@ -4,13 +4,119 @@ import { stateDirectory, zones } from './src/data/states';
 import { electionSchedule } from './src/data/election';
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
 
-const tabs = ['Overview', 'States', 'Results', 'Incidents', 'Sources'];
+const tabs = ['Overview', 'States', 'Results', 'Incidents', 'Report', 'Sources'];
 
 function SectionTitle({children, right}) {
   return <View style={s.sectionHead}><Text style={s.sectionTitle}>{children}</Text>{right ? <Text style={s.sectionMeta}>{right}</Text> : null}</View>;
 }
 function Panel({title,children}) {
   return <View style={s.panel}><Text style={s.panelTitle}>{title}</Text>{children}</View>;
+}
+
+const reportCategories = [
+  ['voting_access','Voting access'],
+  ['materials_or_logistics','Materials or logistics'],
+  ['intimidation_or_coercion','Intimidation or coercion'],
+  ['violence_or_safety','Violence or safety'],
+  ['process_irregularity','Process irregularity'],
+  ['accessibility','Accessibility'],
+  ['other','Other']
+];
+
+function ReportCenter({user}) {
+  const [mode,setMode] = useState('signin');
+  const [email,setEmail] = useState('');
+  const [password,setPassword] = useState('');
+  const [authBusy,setAuthBusy] = useState(false);
+  const [authMessage,setAuthMessage] = useState('');
+  const [category,setCategory] = useState('voting_access');
+  const [stateName,setStateName] = useState('Lagos');
+  const [lga,setLga] = useState('');
+  const [description,setDescription] = useState('');
+  const [consent,setConsent] = useState(false);
+  const [sending,setSending] = useState(false);
+  const [message,setMessage] = useState('');
+  const [myReports,setMyReports] = useState([]);
+
+  const loadMine = async () => {
+    if (!user || !supabase) return;
+    const {data,error} = await supabase.from('citizen_report_submissions')
+      .select('id,category,state_name,lga_name,description,status,created_at')
+      .eq('reporter_id',user.id).order('created_at',{ascending:false}).limit(20);
+    if (!error) setMyReports(data || []);
+  };
+  React.useEffect(() => { loadMine(); }, [user?.id]);
+
+  const authenticate = async () => {
+    if (!supabase) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || password.length < 8) {
+      setAuthMessage('Enter a valid email and a password of at least 8 characters.');
+      return;
+    }
+    setAuthBusy(true); setAuthMessage('');
+    const result = mode === 'signup'
+      ? await supabase.auth.signUp({email:cleanEmail,password})
+      : await supabase.auth.signInWithPassword({email:cleanEmail,password});
+    setAuthBusy(false);
+    if (result.error) setAuthMessage(result.error.message);
+    else if (mode === 'signup' && !result.data.session) setAuthMessage('Account created. Check your email to confirm your address, then sign in here.');
+    else setAuthMessage('Authentication successful.');
+  };
+
+  const submitReport = async () => {
+    if (!user || !supabase || sending) return;
+    if (description.trim().length < 30) { setMessage('Please provide at least 30 characters so the report can be reviewed.'); return; }
+    if (!consent) { setMessage('Please confirm that the report may be reviewed by the moderation team.'); return; }
+    setSending(true); setMessage('');
+    const {error} = await supabase.from('citizen_report_submissions').insert({
+      reporter_id:user.id, category, state_name:stateName,
+      lga_name:lga.trim() || null, description:description.trim(),
+      consent_to_review:true, status:'pending_review'
+    });
+    setSending(false);
+    if (error) setMessage('Could not submit the report: '+error.message);
+    else {
+      setMessage('Report received privately and marked pending review. It is not publicly visible.');
+      setDescription(''); setLga(''); setConsent(false); loadMine();
+    }
+  };
+
+  if (!isSupabaseConfigured || !supabase) return <Panel title="Reporting is not available yet"><Text style={s.panelText}>The secure database connection is not configured in this app build. Reports remain disabled until the app is rebuilt with the GitHub repository secrets.</Text></Panel>;
+  if (!user) return <View>
+    <SectionTitle right="PRIVATE ACCOUNT">SIGN IN TO REPORT</SectionTitle>
+    <Panel title={mode === 'signup' ? 'Create your reporter account' : 'Sign in to your account'}>
+      <Text style={s.panelText}>A verified account is required. Reports are private and reviewed before anything can be published.</Text>
+      <TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor="#6F8979" autoCapitalize="none" keyboardType="email-address" style={s.formInput}/>
+      <TextInput value={password} onChangeText={setPassword} placeholder="Password (at least 8 characters)" placeholderTextColor="#6F8979" secureTextEntry style={s.formInput}/>
+      <TouchableOpacity disabled={authBusy} onPress={authenticate} style={s.primaryButton}><Text style={s.primaryButtonText}>{authBusy ? 'PLEASE WAIT…' : mode === 'signup' ? 'CREATE ACCOUNT' : 'SIGN IN'}</Text></TouchableOpacity>
+      {!!authMessage && <Text style={s.formMessage}>{authMessage}</Text>}
+      <TouchableOpacity onPress={() => {setMode(mode === 'signup' ? 'signin' : 'signup');setAuthMessage('');}}><Text style={s.switchAuth}>{mode === 'signup' ? 'Already registered? Sign in' : 'New here? Create an account'}</Text></TouchableOpacity>
+    </Panel>
+    <Panel title="Protect your information"><Text style={s.panelText}>Do not include voter names, phone numbers, voter-card numbers, biometrics, exact home addresses or other personal information. Do not use this form to request emergency assistance.</Text></Panel>
+  </View>;
+
+  return <View>
+    <SectionTitle right="SIGNED IN">SUBMIT A CITIZEN REPORT</SectionTitle>
+    <Panel title="Report an election-related concern">
+      <Text style={s.panelText}>Your submission goes to a private review queue. It will not appear in public feeds unless separately verified and approved.</Text>
+      <Text style={s.formLabel}>REPORT CATEGORY</Text>
+      <View style={s.choiceWrap}>{reportCategories.map(([value,label]) => <TouchableOpacity key={value} onPress={() => setCategory(value)} style={[s.choiceChip,category===value && s.choiceActive]}><Text style={[s.choiceText,category===value && s.choiceTextActive]}>{label}</Text></TouchableOpacity>)}</View>
+      <Text style={s.formLabel}>STATE OR FCT</Text>
+      <View style={s.choiceWrap}>{stateDirectory.map(item => <TouchableOpacity key={item.name} onPress={() => setStateName(item.name)} style={[s.choiceChip,stateName===item.name && s.choiceActive]}><Text style={[s.choiceText,stateName===item.name && s.choiceTextActive]}>{item.name}</Text></TouchableOpacity>)}</View>
+      <Text style={s.formLabel}>LGA (OPTIONAL)</Text>
+      <TextInput value={lga} onChangeText={setLga} placeholder="Enter LGA" placeholderTextColor="#6F8979" maxLength={80} style={s.formInput}/>
+      <Text style={s.formLabel}>WHAT HAPPENED?</Text>
+      <TextInput value={description} onChangeText={setDescription} placeholder="Describe what you observed. Avoid personal voter details." placeholderTextColor="#6F8979" multiline maxLength={2000} style={[s.formInput,s.formTextArea]}/>
+      <Text style={s.characterCount}>{description.trim().length}/2000 characters · minimum 30</Text>
+      <TouchableOpacity onPress={() => setConsent(!consent)} style={s.consentRow}><View style={[s.consentBox,consent && s.consentChecked]}><Text style={s.consentTick}>{consent ? '✓' : ''}</Text></View><Text style={s.consentText}>I confirm this report is submitted in good faith and consent to private review by the moderation team.</Text></TouchableOpacity>
+      <TouchableOpacity disabled={sending} onPress={submitReport} style={[s.primaryButton,sending && s.disabledButton]}><Text style={s.primaryButtonText}>{sending ? 'SUBMITTING…' : 'SUBMIT PRIVATE REPORT'}</Text></TouchableOpacity>
+      {!!message && <Text style={s.formMessage}>{message}</Text>}
+    </Panel>
+    <SectionTitle right="PRIVATE TO YOUR ACCOUNT">MY SUBMISSIONS</SectionTitle>
+    {myReports.length === 0 ? <Panel title="No submissions yet"><Text style={s.panelText}>Reports you submit will appear here with their review status.</Text></Panel> : myReports.map(item => <View key={item.id} style={s.updateCard}><Text style={s.updateKind}>{item.status.replace(/_/g,' ').toUpperCase()}</Text><Text style={s.updateHeadline}>{reportCategories.find(x=>x[0]===item.category)?.[1] || item.category}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,new Date(item.created_at).toLocaleString()].filter(Boolean).join(' · ')}</Text><Text style={s.updateSummary}>{item.description}</Text></View>)}
+    <TouchableOpacity onPress={async()=>{await supabase.auth.signOut();}} style={s.secondaryButton}><Text style={s.secondaryButtonText}>SIGN OUT</Text></TouchableOpacity>
+  </View>;
 }
 
 function NationalMap({selectedState, onSelect, updates}) {
@@ -46,8 +152,16 @@ export default function App() {
   const [publishedUpdates, setPublishedUpdates] = useState([]);
   const [connectionState, setConnectionState] = useState(isSupabaseConfigured ? 'loading' : 'not_configured');
   const [lastRefresh, setLastRefresh] = useState(null);
+  const [sessionUser, setSessionUser] = useState(null);
   const selected = stateDirectory.find(item => item.name === selectedState) || stateDirectory[24];
   const filtered = useMemo(() => stateDirectory.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())), [query]);
+
+  React.useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({data}) => setSessionUser(data.session?.user || null));
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,session) => setSessionUser(session?.user || null));
+    return () => subscription.unsubscribe();
+  }, []);
 
   React.useEffect(() => {
     let active = true;
@@ -75,7 +189,7 @@ export default function App() {
     if (tab === 'Incidents') return item.kind === 'incident';
     return true;
   });
-  const heading = {Overview:'Stay informed.',States:'Explore states.',Results:'Follow results.',Incidents:'Track incidents.',Sources:'Know the sources.'}[tab];
+  const heading = {Overview:'Stay informed.',States:'Explore states.',Results:'Follow results.',Incidents:'Track incidents.',Sources:'Know the sources.',Report:'Submit a report.'}[tab];
   return (
     <SafeAreaView style={s.safe}>
       <StatusBar barStyle="light-content" backgroundColor="#07130F" />
@@ -145,6 +259,8 @@ export default function App() {
           <Text style={s.smallNote}>No public user-submitted incident form is enabled yet. This avoids publishing unmoderated claims.</Text>
         </>}
 
+        {tab === 'Report' && <ReportCenter user={sessionUser} />}
+
         {tab === 'Sources' && <>
           <SectionTitle right="TRANSPARENCY POLICY">SOURCE & VERIFICATION</SectionTitle>
           <Panel title="Where information should come from"><Text style={s.panelText}>Election information will be collected from primary official publications and clearly attributed credible reporting. Each item must retain its source link and publication or observation time.</Text></Panel>
@@ -174,7 +290,7 @@ const s = StyleSheet.create({
  stateFeature:{backgroundColor:'#102219',borderWidth:1,borderColor:'#254B36',borderRadius:14,padding:15,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},featureLabel:{fontSize:8,color:'#89A593',fontWeight:'800',letterSpacing:1},featureName:{fontSize:21,color:'#F4F8F5',fontWeight:'900',marginTop:4},featureHint:{fontSize:9,color:'#8DA698',marginTop:3},arrow:{fontSize:22,color:'#D7B85A'},
  zoneWrap:{flexDirection:'row',flexWrap:'wrap',gap:7},zoneChip:{paddingHorizontal:10,paddingVertical:8,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332'},zoneText:{fontSize:9,color:'#B6C8BC',fontWeight:'700'},
  scheduleCard:{backgroundColor:'#102219',borderWidth:1,borderColor:'#2A5139',borderRadius:14,padding:14},scheduleItem:{paddingVertical:3},scheduleType:{fontSize:8,color:'#89A593',fontWeight:'900',letterSpacing:.9},scheduleDate:{fontSize:21,color:'#F4F8F5',fontWeight:'900',marginTop:6},scheduleMeta:{fontSize:9,color:'#9FB1A5',marginTop:3},scheduleDivider:{height:1,backgroundColor:'#284735',marginVertical:13},scheduleLink:{fontSize:9,color:'#56D99A',fontWeight:'900',letterSpacing:.5,marginTop:14},scheduleFoot:{fontSize:8,color:'#82998B',lineHeight:13,marginTop:8},
- mapWrap:{backgroundColor:'#0B1B13',borderWidth:1,borderColor:'#234332',borderRadius:15,padding:11},mapLegend:{flexDirection:'row',alignItems:'center',gap:6,marginBottom:12,flexWrap:'wrap'},legendDot:{width:7,height:7,borderRadius:4,backgroundColor:'#48C98C'},mapLegendText:{fontSize:8,color:'#8FA596',fontWeight:'700'},mapZone:{marginBottom:12},mapZoneTitle:{fontSize:8,color:'#D7B85A',fontWeight:'900',letterSpacing:1,marginBottom:7},mapTiles:{flexDirection:'row',flexWrap:'wrap',gap:6},mapTile:{minWidth:'30%',flexGrow:1,backgroundColor:'#102219',borderWidth:1,borderColor:'#254332',borderRadius:9,paddingVertical:9,paddingHorizontal:7},mapTileActive:{backgroundColor:'#145A39',borderColor:'#48C98C'},mapTileName:{fontSize:9,color:'#DCE8E0',fontWeight:'800'},mapTileNameActive:{color:'#FFFFFF'},mapTileCount:{fontSize:7,color:'#82998B',marginTop:4},mapDisclaimer:{fontSize:8,color:'#789080',lineHeight:13,marginTop:2}, search:{backgroundColor:'#102219',borderColor:'#284936',borderWidth:1,borderRadius:11,paddingHorizontal:13,paddingVertical:11,color:'#F4F8F5',fontSize:12,marginBottom:12},stateGrid:{flexDirection:'row',flexWrap:'wrap',gap:7},stateChip:{paddingHorizontal:10,paddingVertical:9,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332'},stateSelected:{backgroundColor:'#145A39',borderColor:'#48C98C'},stateText:{fontSize:10,color:'#B6C8BC',fontWeight:'600'},stateTextSelected:{color:'#FFFFFF',fontWeight:'900'},empty:{color:'#A6B7AC',fontSize:11,marginTop:8},detailLabel:{fontSize:8,color:'#7F9A89',fontWeight:'800',letterSpacing:1,marginTop:13},detailValue:{fontSize:15,color:'#F4F8F5',fontWeight:'800',marginTop:4},
+ mapWrap:{backgroundColor:'#0B1B13',borderWidth:1,borderColor:'#234332',borderRadius:15,padding:11},mapLegend:{flexDirection:'row',alignItems:'center',gap:6,marginBottom:12,flexWrap:'wrap'},legendDot:{width:7,height:7,borderRadius:4,backgroundColor:'#48C98C'},mapLegendText:{fontSize:8,color:'#8FA596',fontWeight:'700'},mapZone:{marginBottom:12},mapZoneTitle:{fontSize:8,color:'#D7B85A',fontWeight:'900',letterSpacing:1,marginBottom:7},mapTiles:{flexDirection:'row',flexWrap:'wrap',gap:6},mapTile:{minWidth:'30%',flexGrow:1,backgroundColor:'#102219',borderWidth:1,borderColor:'#254332',borderRadius:9,paddingVertical:9,paddingHorizontal:7},mapTileActive:{backgroundColor:'#145A39',borderColor:'#48C98C'},mapTileName:{fontSize:9,color:'#DCE8E0',fontWeight:'800'},mapTileNameActive:{color:'#FFFFFF'},mapTileCount:{fontSize:7,color:'#82998B',marginTop:4},mapDisclaimer:{fontSize:8,color:'#789080',lineHeight:13,marginTop:2}, formInput:{backgroundColor:'#102219',borderColor:'#284936',borderWidth:1,borderRadius:10,paddingHorizontal:12,paddingVertical:11,color:'#F4F8F5',fontSize:12,marginTop:10},formTextArea:{minHeight:110,textAlignVertical:'top'},formLabel:{fontSize:8,color:'#D7B85A',fontWeight:'900',letterSpacing:1,marginTop:17,marginBottom:8},choiceWrap:{flexDirection:'row',flexWrap:'wrap',gap:6},choiceChip:{paddingHorizontal:9,paddingVertical:8,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#284936'},choiceActive:{backgroundColor:'#145A39',borderColor:'#48C98C'},choiceText:{fontSize:9,color:'#B6C8BC',fontWeight:'700'},choiceTextActive:{color:'#FFFFFF'},primaryButton:{backgroundColor:'#147447',padding:14,borderRadius:10,alignItems:'center',marginTop:15,borderWidth:1,borderColor:'#48C98C'},primaryButtonText:{color:'#FFFFFF',fontSize:10,fontWeight:'900',letterSpacing:1},disabledButton:{opacity:.6},secondaryButton:{borderWidth:1,borderColor:'#41604D',padding:12,borderRadius:10,alignItems:'center',marginTop:14},secondaryButtonText:{color:'#B8C9BE',fontSize:9,fontWeight:'900'},formMessage:{color:'#D7B85A',fontSize:10,lineHeight:16,marginTop:12},switchAuth:{color:'#56D99A',fontSize:10,fontWeight:'800',marginTop:15,textAlign:'center'},characterCount:{color:'#82998B',fontSize:8,textAlign:'right',marginTop:5},consentRow:{flexDirection:'row',alignItems:'flex-start',gap:9,marginTop:15},consentBox:{width:19,height:19,borderRadius:5,borderWidth:1,borderColor:'#64816F',alignItems:'center',justifyContent:'center'},consentChecked:{backgroundColor:'#147447',borderColor:'#48C98C'},consentTick:{color:'#FFFFFF',fontSize:13,fontWeight:'900'},consentText:{flex:1,color:'#A6B7AC',fontSize:9,lineHeight:15}, search:{backgroundColor:'#102219',borderColor:'#284936',borderWidth:1,borderRadius:11,paddingHorizontal:13,paddingVertical:11,color:'#F4F8F5',fontSize:12,marginBottom:12},stateGrid:{flexDirection:'row',flexWrap:'wrap',gap:7},stateChip:{paddingHorizontal:10,paddingVertical:9,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332'},stateSelected:{backgroundColor:'#145A39',borderColor:'#48C98C'},stateText:{fontSize:10,color:'#B6C8BC',fontWeight:'600'},stateTextSelected:{color:'#FFFFFF',fontWeight:'900'},empty:{color:'#A6B7AC',fontSize:11,marginTop:8},detailLabel:{fontSize:8,color:'#7F9A89',fontWeight:'800',letterSpacing:1,marginTop:13},detailValue:{fontSize:15,color:'#F4F8F5',fontWeight:'800',marginTop:4},
  subheading:{fontSize:10,color:'#D7B85A',fontWeight:'900',letterSpacing:1,marginTop:24,marginBottom:12},statusRow:{flexDirection:'row',gap:11,alignItems:'flex-start',paddingVertical:11,borderBottomWidth:1,borderBottomColor:'#183326'},statusDot:{width:9,height:9,borderRadius:5,marginTop:4},statusCopy:{flex:1},statusTitle:{fontSize:12,color:'#EAF1EC',fontWeight:'800'},statusText:{fontSize:10,color:'#92A99A',lineHeight:16,marginTop:3},
  reviewRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#183326'},reviewNumber:{color:'#D7B85A',fontSize:10,fontWeight:'900'},reviewText:{color:'#C5D4CA',fontSize:11,fontWeight:'600'},smallNote:{color:'#779081',fontSize:9,lineHeight:15,marginTop:15},
  sourceCard:{backgroundColor:'#102219',borderWidth:1,borderColor:'#234332',borderRadius:12,padding:13,marginTop:9},sourceName:{fontSize:12,color:'#F2F7F3',fontWeight:'900'},sourceDesc:{fontSize:10,color:'#9FB1A5',lineHeight:16,marginTop:4},
