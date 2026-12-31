@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Nigeria Election Live",
+    "slug": "nigeria-election-live",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.chukskent008.nigeriaelectionlive"
+    },
+    "extra": {
+      "eas": {
+        "projectId": ""
+      }
+    }
+  }
+}
