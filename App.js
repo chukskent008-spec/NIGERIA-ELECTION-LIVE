@@ -30,7 +30,7 @@ function ReportCenter({user}) {
   const [authBusy,setAuthBusy] = useState(false);
   const [authMessage,setAuthMessage] = useState('');
   const [category,setCategory] = useState('voting_access');
-  const [stateName,setStateName] = useState('Lagos');
+  const [stateName,setStateName] = useState('Nationwide');
   const [lga,setLga] = useState('');
   const [description,setDescription] = useState('');
   const [consent,setConsent] = useState(false);
@@ -173,8 +173,8 @@ function OfficialUpdatePublisher({user}) {
     <View style={s.choiceWrap}>{[['official_notice','Official notice'],['irev_upload','IReV upload'],['media_report','Media report'],['observer_report','Observer report'],['incident','Incident'],['turnout','Turnout'],['result','Result']].map(([value,label])=><TouchableOpacity key={value} onPress={()=>setKind(value)} style={[s.choiceChip,kind===value&&s.choiceActive]}><Text style={[s.choiceText,kind===value&&s.choiceTextActive]}>{label}</Text></TouchableOpacity>)}</View>
     <Text style={s.formLabel}>REGISTERED SOURCE</Text>
     <View style={s.choiceWrap}>{sources.map(source=><TouchableOpacity key={source.id} onPress={()=>setSourceId(source.id)} style={[s.choiceChip,sourceId===source.id&&s.choiceActive]}><Text style={[s.choiceText,sourceId===source.id&&s.choiceTextActive]}>{source.name}</Text></TouchableOpacity>)}</View>
-    <Text style={s.formLabel}>STATE / FCT</Text>
-    <View style={s.choiceWrap}>{stateDirectory.map(item=><TouchableOpacity key={item.name} onPress={()=>setStateName(item.name)} style={[s.choiceChip,stateName===item.name&&s.choiceActive]}><Text style={[s.choiceText,stateName===item.name&&s.choiceTextActive]}>{item.name}</Text></TouchableOpacity>)}</View>
+    <Text style={s.formLabel}>COVERAGE AREA</Text>
+    <View style={s.choiceWrap}><TouchableOpacity onPress={()=>setStateName('Nationwide')} style={[s.choiceChip,stateName==='Nationwide'&&s.choiceActive]}><Text style={[s.choiceText,stateName==='Nationwide'&&s.choiceTextActive]}>Nationwide</Text></TouchableOpacity>{stateDirectory.map(item=><TouchableOpacity key={item.name} onPress={()=>setStateName(item.name)} style={[s.choiceChip,stateName===item.name&&s.choiceActive]}><Text style={[s.choiceText,stateName===item.name&&s.choiceTextActive]}>{item.name}</Text></TouchableOpacity>)}</View>
     <Text style={s.formLabel}>HEADLINE</Text>
     <TextInput value={headline} onChangeText={setHeadline} placeholder="Clear factual headline" placeholderTextColor="#6F8979" maxLength={180} style={s.formInput}/>
     <Text style={s.formLabel}>SUMMARY</Text>
