@@ -6,12 +6,28 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
-      "package": "com.chukskent008.nigeriaelectionlive"
+      "package": "com.chukskent008.nigeriaelectionlive",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#04170F"
+      }
     },
     "extra": {
       "eas": {
         "projectId": ""
       }
-    }
+    },
+    "icon": "./assets/icon.png",
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 250,
+          "resizeMode": "contain",
+          "backgroundColor": "#04170F"
+        }
+      ]
+    ]
   }
 }
