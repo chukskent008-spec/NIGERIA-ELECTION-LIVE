@@ -34,3 +34,17 @@ After applying `0001_initial_schema.sql`, run `0002_citizen_report_intake.sql` i
 - Every submission starts as `pending_review`. Only a trusted moderation service can review it and create a separate public update after verification.
 - Do not ask reporters for voter names, phone numbers, voter-card details, biometrics or exact home addresses. Do not expose raw evidence publicly.
 - The app's citizen-report form must remain unavailable until Supabase authentication and server-side abuse controls are configured.
+
+## Reporter authentication and app form
+
+The mobile app uses Supabase email/password authentication. Session tokens are persisted with Expo SecureStore on the device. The citizen report tab is available only when the app has Supabase configuration and the user is signed in.
+
+Before enabling this feature for public use in Supabase:
+
+1. In Authentication settings, enable email confirmations.
+2. Configure the project's allowed redirect/confirmation URL policy for the app and test the confirmation flow on a real Android build.
+3. Set sensible email signup and password-attempt rate limits and enable CAPTCHA/bot protection if available for the project.
+4. Do not disable RLS or add anonymous insert policies.
+5. Review privacy and retention requirements before collecting real incident reports.
+
+The app submits only category, state, optional LGA, description, consent and authenticated user ID. It does not upload photos or collect precise coordinates, voter identity details or phone numbers. A submission is private and starts in pending review. Admin moderation UI and trusted server-side publishing are not yet implemented.
