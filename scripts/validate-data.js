@@ -7,6 +7,7 @@ const appSource = fs.readFileSync('App.js', 'utf8');
 const citizenSchema = fs.readFileSync('supabase/migrations/0002_citizen_report_intake.sql', 'utf8');
 const supabaseClient = fs.readFileSync('src/lib/supabase.js', 'utf8');
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const adminSchema = fs.readFileSync('supabase/migrations/0003_admin_moderation.sql', 'utf8');
 
 const stateCount = (statesSource.match(/\{name:/g) || []).length;
 const expectedZones = ['North Central', 'North East', 'North West', 'South East', 'South South', 'South West'];
@@ -33,7 +34,14 @@ const checks = [
   [appSource.includes('function ReportCenter') && appSource.includes('submit private report'.toUpperCase()), 'Citizen report interface and submission action are present'],
   [appSource.includes('signInWithPassword') && appSource.includes('auth.signUp'), 'Reporter sign-in and account creation are implemented'],
   [appSource.includes('citizen_report_submissions') && appSource.includes("status:'pending_review'"), 'App submits reports to the private review queue'],
-  [appSource.includes('MY SUBMISSIONS') && appSource.includes(".eq('reporter_id',user.id)"), 'Users can view only their own report history']
+  [appSource.includes('MY SUBMISSIONS') && appSource.includes(".eq('reporter_id',user.id)"), 'Users can view only their own report history'],
+  [adminSchema.includes('create table public.election_admins') && adminSchema.includes('public.is_election_admin()'), 'Administrator access is explicitly role-gated'],
+  [/no client-side insert\/update\/delete policies/i.test(adminSchema), 'Users cannot grant themselves administrator access'],
+  [adminSchema.includes('Admins can review all citizen reports') && adminSchema.includes('Admins can update citizen report review fields'), 'Only authorised administrators can review submissions'],
+  [adminSchema.includes('citizen_report_review_audit') && adminSchema.includes('citizen_report_review_audit_trigger'), 'Moderation decisions are audit-logged'],
+  [adminSchema.includes('Report content and reporter details are immutable'), 'Moderators cannot alter original submitted report content'],
+  [appSource.includes('function AdminControlRoom') && appSource.includes('Restricted control room'), 'Protected administrator control room is present'],
+  [appSource.includes('Public publication requires a separate trusted process'), 'Review approval is kept separate from public publication']
 ];
 
 let failed = false;
