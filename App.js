@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { SafeAreaView, View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar, StyleSheet } from 'react-native';
+import { SafeAreaView, View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar, StyleSheet, Linking } from 'react-native';
 import { stateDirectory, zones } from './src/data/states';
+import { electionSchedule } from './src/data/election';
 
 const tabs = ['Overview', 'States', 'Results', 'Incidents', 'Sources'];
 
@@ -33,6 +34,14 @@ export default function App() {
         <View style={s.notice}><Text style={s.noticeIcon}>ⓘ</Text><Text style={s.noticeText}>PRE-ELECTION MODE · No live results, turnout figures or incident alerts are currently being reported. Published updates must show their source and verification status.</Text></View>
 
         {tab === 'Overview' && <>
+          <SectionTitle right="INEC PUBLISHED DATES">2027 ELECTION SCHEDULE</SectionTitle>
+          <View style={s.scheduleCard}>
+            <View style={s.scheduleItem}><Text style={s.scheduleType}>PRESIDENTIAL + NATIONAL ASSEMBLY</Text><Text style={s.scheduleDate}>{electionSchedule.national.dateLabel}</Text><Text style={s.scheduleMeta}>Saturday · Nationwide</Text></View>
+            <View style={s.scheduleDivider}/>
+            <View style={s.scheduleItem}><Text style={s.scheduleType}>GOVERNORSHIP + STATE ASSEMBLY</Text><Text style={s.scheduleDate}>{electionSchedule.state.dateLabel}</Text><Text style={s.scheduleMeta}>Saturday · Participating states</Text></View>
+            <TouchableOpacity onPress={() => Linking.openURL(electionSchedule.officialUrl)}><Text style={s.scheduleLink}>VIEW OFFICIAL INEC ELECTION CALENDAR ↗</Text></TouchableOpacity>
+            <Text style={s.scheduleFoot}>Dates are shown as scheduled by INEC and may change only if INEC publishes a revision.</Text>
+          </View>
           <SectionTitle right="36 STATES + FCT">NATIONAL COVERAGE</SectionTitle>
           <View style={s.cards}>
             <View style={s.metric}><Text style={s.metricLabel}>COVERAGE</Text><Text style={s.metricValue}>37</Text><Text style={s.metricFoot}>States & FCT</Text></View>
@@ -97,6 +106,7 @@ const s = StyleSheet.create({
  panel:{marginTop:13,backgroundColor:'#0D1D15',borderRadius:14,borderWidth:1,borderColor:'#1E3B2B',padding:15},panelTitle:{fontSize:15,color:'#F2F7F3',fontWeight:'800'},panelText:{fontSize:11,color:'#9FB1A5',lineHeight:18,marginTop:7},panelRule:{height:1,backgroundColor:'#1D392A',marginVertical:13},panelTag:{color:'#D7B85A',fontSize:8,fontWeight:'800',letterSpacing:.8},
  stateFeature:{backgroundColor:'#102219',borderWidth:1,borderColor:'#254B36',borderRadius:14,padding:15,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},featureLabel:{fontSize:8,color:'#89A593',fontWeight:'800',letterSpacing:1},featureName:{fontSize:21,color:'#F4F8F5',fontWeight:'900',marginTop:4},featureHint:{fontSize:9,color:'#8DA698',marginTop:3},arrow:{fontSize:22,color:'#D7B85A'},
  zoneWrap:{flexDirection:'row',flexWrap:'wrap',gap:7},zoneChip:{paddingHorizontal:10,paddingVertical:8,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332'},zoneText:{fontSize:9,color:'#B6C8BC',fontWeight:'700'},
+ scheduleCard:{backgroundColor:'#102219',borderWidth:1,borderColor:'#2A5139',borderRadius:14,padding:14},scheduleItem:{paddingVertical:3},scheduleType:{fontSize:8,color:'#89A593',fontWeight:'900',letterSpacing:.9},scheduleDate:{fontSize:21,color:'#F4F8F5',fontWeight:'900',marginTop:6},scheduleMeta:{fontSize:9,color:'#9FB1A5',marginTop:3},scheduleDivider:{height:1,backgroundColor:'#284735',marginVertical:13},scheduleLink:{fontSize:9,color:'#56D99A',fontWeight:'900',letterSpacing:.5,marginTop:14},scheduleFoot:{fontSize:8,color:'#82998B',lineHeight:13,marginTop:8},
  search:{backgroundColor:'#102219',borderColor:'#284936',borderWidth:1,borderRadius:11,paddingHorizontal:13,paddingVertical:11,color:'#F4F8F5',fontSize:12,marginBottom:12},stateGrid:{flexDirection:'row',flexWrap:'wrap',gap:7},stateChip:{paddingHorizontal:10,paddingVertical:9,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332'},stateSelected:{backgroundColor:'#145A39',borderColor:'#48C98C'},stateText:{fontSize:10,color:'#B6C8BC',fontWeight:'600'},stateTextSelected:{color:'#FFFFFF',fontWeight:'900'},empty:{color:'#A6B7AC',fontSize:11,marginTop:8},detailLabel:{fontSize:8,color:'#7F9A89',fontWeight:'800',letterSpacing:1,marginTop:13},detailValue:{fontSize:15,color:'#F4F8F5',fontWeight:'800',marginTop:4},
  subheading:{fontSize:10,color:'#D7B85A',fontWeight:'900',letterSpacing:1,marginTop:24,marginBottom:12},statusRow:{flexDirection:'row',gap:11,alignItems:'flex-start',paddingVertical:11,borderBottomWidth:1,borderBottomColor:'#183326'},statusDot:{width:9,height:9,borderRadius:5,marginTop:4},statusCopy:{flex:1},statusTitle:{fontSize:12,color:'#EAF1EC',fontWeight:'800'},statusText:{fontSize:10,color:'#92A99A',lineHeight:16,marginTop:3},
  reviewRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#183326'},reviewNumber:{color:'#D7B85A',fontSize:10,fontWeight:'900'},reviewText:{color:'#C5D4CA',fontSize:11,fontWeight:'600'},smallNote:{color:'#779081',fontSize:9,lineHeight:15,marginTop:15},
