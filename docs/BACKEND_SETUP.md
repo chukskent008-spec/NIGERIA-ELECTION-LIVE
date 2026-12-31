@@ -48,3 +48,18 @@ Before enabling this feature for public use in Supabase:
 5. Review privacy and retention requirements before collecting real incident reports.
 
 The app submits only category, state, optional LGA, description, consent and authenticated user ID. It does not upload photos or collect precise coordinates, voter identity details or phone numbers. A submission is private and starts in pending review. Admin moderation UI and trusted server-side publishing are not yet implemented.
+
+## Administrator control room (migration 0003)
+
+After applying migrations 0001 and 0002, run `0003_admin_moderation.sql`.
+
+To provision the first reviewer, first create and confirm that person's account through the app. Then, as the project owner, use the Supabase SQL Editor to insert their exact Auth user UUID:
+
+```sql
+insert into public.election_admins (user_id, role, is_active)
+values ('PASTE-CONFIRMED-AUTH-USER-UUID-HERE', 'administrator', true);
+```
+
+Find the UUID in Supabase Dashboard → Authentication → Users. Never use an email address in place of the UUID. Do not grant admin access to an account unless its owner is trusted and identity-checked.
+
+The Control Room tab is visible in the app, but the database denies access unless the signed-in account has an active row in `election_admins`. Role assignment is deliberately unavailable from the mobile app. Moderation changes are audit-logged; submitted report content is immutable. Marking a report verified does not publish it. Public publication must remain a separate trusted workflow with source/corroboration checks and redaction.
