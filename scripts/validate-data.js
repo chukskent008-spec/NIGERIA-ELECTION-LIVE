@@ -3,12 +3,15 @@ const statesSource = fs.readFileSync('src/data/states.js', 'utf8');
 const electionSource = fs.readFileSync('src/data/election.js', 'utf8');
 const schema = fs.readFileSync('supabase/migrations/0001_initial_schema.sql', 'utf8');
 const backendGuide = fs.readFileSync('docs/BACKEND_SETUP.md', 'utf8');
+const appSource = fs.readFileSync('App.js', 'utf8');
 
 const stateCount = (statesSource.match(/\{name:/g) || []).length;
 const expectedZones = ['North Central', 'North East', 'North West', 'South East', 'South South', 'South West'];
 const missingZones = expectedZones.filter(zone => !statesSource.includes(zone));
 const checks = [
   [stateCount === 37, 'State directory contains exactly 37 locations (36 states + FCT)'],
+  [appSource.includes('function NationalMap') && appSource.includes('Schematic state explorer'), 'Interactive national state explorer is present'],
+  [['North West','North East','North Central','South West','South East','South South'].every(zone => appSource.includes(zone)), 'State explorer includes all six geopolitical zones'],
   [missingZones.length === 0, 'All six geopolitical zones are represented'],
   [electionSource.includes('2027-01-16'), 'Presidential and National Assembly date is present'],
   [electionSource.includes('2027-02-06'), 'Governorship and State Assembly date is present'],
