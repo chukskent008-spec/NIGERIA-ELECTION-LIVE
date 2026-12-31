@@ -16,7 +16,7 @@ const checks = [
   [schema.includes("default 'pending_review'"), 'New updates require moderation by default'],
   [schema.includes('enable row level security'), 'Row Level Security is enabled on backend tables'],
   [schema.includes("status = 'published'"), 'Public update reads are restricted to published records'],
-  [schema.includes('No anon/authenticated INSERT'), 'Public clients are not granted direct write access'],
+  [/no anon\/authenticated insert, update or delete policies/i.test(schema), 'Public clients are not granted direct write access'],
   [backendGuide.includes('service-role key'), 'Backend guide documents server-only privileged credentials']
 ];
 
