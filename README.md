@@ -24,4 +24,15 @@ npm install -g eas-cli
 eas build --platform android --profile preview
 ```
 
-Live election data integrations and backend services are not yet connected. The current interface is a starter prototype and does not report live election information.
+## Backend foundation
+
+An initial Supabase/Postgres schema and setup guide are available:
+
+- [Backend setup guide](docs/BACKEND_SETUP.md)
+- [Database migration](supabase/migrations/0001_initial_schema.sql)
+
+The schema uses Row Level Security. Public clients can read published information only; ingestion and moderation require a protected server-side service role. Do not put privileged keys in the app or repository.
+
+## Current limitations
+
+Live INEC/IReV data integrations, a trusted ingestion service, administrator authentication, moderation tooling and push notifications are not yet connected. The current app must not be treated as a live election feed. The first backend migration is a foundation and must be applied to a Supabase project before data access can work.
