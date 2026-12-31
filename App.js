@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { SafeAreaView, View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar, StyleSheet, Linking } from 'react-native';
+import { SafeAreaView, View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar, StyleSheet, Linking, Image } from 'react-native';
 import { stateDirectory, zones } from './src/data/states';
 import { electionSchedule } from './src/data/election';
 import { supabase, isSupabaseConfigured } from './src/lib/supabase';
@@ -269,7 +269,7 @@ export default function App() {
     <SafeAreaView style={s.safe}>
       <StatusBar barStyle="light-content" backgroundColor="#07130F" />
       <View style={s.header}>
-        <View style={s.brandRow}><View style={s.mark}><Text style={s.markText}>N</Text></View><View><Text style={s.brand}>NIGERIA <Text style={s.green}>ELECTION</Text></Text><Text style={s.subBrand}>LIVE • 2027 ELECTION MONITOR</Text></View></View>
+        <View style={s.brandRow}><Image source={require('./assets/icon.png')} style={s.brandLogo} /><View><Text style={s.brand}>NIGERIA <Text style={s.green}>ELECTION LIVE</Text></Text><Text style={s.subBrand}>MONITOR • REPORT • STAY INFORMED</Text></View></View>
         <View style={s.livePill}><View style={s.dot}/><Text style={s.liveText}>PRE-ELECTION</Text></View>
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
@@ -359,7 +359,7 @@ export default function App() {
 
 const s = StyleSheet.create({
  safe:{flex:1,backgroundColor:'#07130F'},header:{paddingHorizontal:16,paddingTop:10,paddingBottom:13,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderBottomColor:'#193329'},
- brandRow:{flexDirection:'row',alignItems:'center',gap:9},mark:{width:36,height:36,borderRadius:11,backgroundColor:'#0D6B42',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#2BB77A'},markText:{color:'#FFFFFF',fontSize:22,fontWeight:'900'},brand:{color:'#F4F8F5',fontSize:13,fontWeight:'900',letterSpacing:.7},green:{color:'#48C98C'},subBrand:{color:'#91A79A',fontSize:7,letterSpacing:1.2,marginTop:3},livePill:{flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:8,paddingVertical:6,borderRadius:20,backgroundColor:'#10291E'},dot:{width:6,height:6,borderRadius:3,backgroundColor:'#D7B85A'},liveText:{fontSize:8,color:'#D7B85A',fontWeight:'800',letterSpacing:.5},
+ brandRow:{flexDirection:'row',alignItems:'center',gap:10},brandLogo:{width:44,height:44,borderRadius:12,borderWidth:1,borderColor:'#D7B85A'},brand:{color:'#F4F8F5',fontSize:13,fontWeight:'900',letterSpacing:.7},green:{color:'#48C98C'},subBrand:{color:'#91A79A',fontSize:7,letterSpacing:1.2,marginTop:3},livePill:{flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:8,paddingVertical:6,borderRadius:20,backgroundColor:'#10291E'},dot:{width:6,height:6,borderRadius:3,backgroundColor:'#D7B85A'},liveText:{fontSize:8,color:'#D7B85A',fontWeight:'800',letterSpacing:.5},
  content:{padding:18,paddingBottom:30},eyebrow:{color:'#D7B85A',fontSize:9,fontWeight:'800',letterSpacing:1.8,marginTop:9},heading:{fontSize:32,color:'#F4F8F5',fontWeight:'900',marginTop:9},description:{fontSize:13,lineHeight:20,color:'#A6B7AC',marginTop:6},notice:{marginTop:18,padding:12,borderRadius:12,backgroundColor:'#11251C',borderWidth:1,borderColor:'#254B36',flexDirection:'row',gap:9},noticeIcon:{color:'#D7B85A',fontSize:16},noticeText:{color:'#C5D4CA',fontSize:9,lineHeight:15,flex:1,fontWeight:'600'},
  sectionHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:25,marginBottom:11},sectionTitle:{color:'#EAF1EC',fontSize:10,fontWeight:'900',letterSpacing:1.2},sectionMeta:{color:'#6F8C7A',fontSize:8,fontWeight:'800',letterSpacing:.8},
  cards:{flexDirection:'row',gap:10},metric:{flex:1,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332',borderRadius:14,padding:14},metricLabel:{color:'#87A391',fontSize:8,fontWeight:'800',letterSpacing:.8},metricValue:{color:'#F4F8F5',fontSize:30,fontWeight:'900',marginTop:8},metricFoot:{color:'#8DA698',fontSize:9,marginTop:2},
