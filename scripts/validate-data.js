@@ -5,6 +5,8 @@ const schema = fs.readFileSync('supabase/migrations/0001_initial_schema.sql', 'u
 const backendGuide = fs.readFileSync('docs/BACKEND_SETUP.md', 'utf8');
 const appSource = fs.readFileSync('App.js', 'utf8');
 const citizenSchema = fs.readFileSync('supabase/migrations/0002_citizen_report_intake.sql', 'utf8');
+const supabaseClient = fs.readFileSync('src/lib/supabase.js', 'utf8');
+const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
 const stateCount = (statesSource.match(/\{name:/g) || []).length;
 const expectedZones = ['North Central', 'North East', 'North West', 'South East', 'South South', 'South West'];
@@ -26,7 +28,12 @@ const checks = [
   [citizenSchema.includes("default 'pending_review'") && citizenSchema.includes("status = 'pending_review'"), 'Citizen submissions enter moderation by default'],
   [citizenSchema.includes('enable row level security') && citizenSchema.includes('for select to authenticated'), 'Citizen submissions have private row-level access controls'],
   [/no public\/anonymous insert/i.test(citizenSchema), 'Anonymous citizen report submissions are disabled'],
-  [citizenSchema.includes('length(trim(description)) between 30 and 2000'), 'Citizen report descriptions have length limits']
+  [citizenSchema.includes('length(trim(description)) between 30 and 2000'), 'Citizen report descriptions have length limits'],
+  [packageJson.dependencies['expo-secure-store'] && supabaseClient.includes('SecureStore.getItemAsync') && supabaseClient.includes('persistSession: true'), 'Authentication sessions use secure device storage'],
+  [appSource.includes('function ReportCenter') && appSource.includes('submit private report'.toUpperCase()), 'Citizen report interface and submission action are present'],
+  [appSource.includes('signInWithPassword') && appSource.includes('auth.signUp'), 'Reporter sign-in and account creation are implemented'],
+  [appSource.includes('citizen_report_submissions') && appSource.includes("status:'pending_review'"), 'App submits reports to the private review queue'],
+  [appSource.includes('MY SUBMISSIONS') && appSource.includes(".eq('reporter_id',user.id)"), 'Users can view only their own report history']
 ];
 
 let failed = false;
