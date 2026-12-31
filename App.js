@@ -13,6 +13,32 @@ function Panel({title,children}) {
   return <View style={s.panel}><Text style={s.panelTitle}>{title}</Text>{children}</View>;
 }
 
+function NationalMap({selectedState, onSelect, updates}) {
+  const groups = [
+    ['North West', ['Jigawa','Kaduna','Kano','Katsina','Kebbi','Sokoto','Zamfara']],
+    ['North East', ['Adamawa','Bauchi','Borno','Gombe','Taraba','Yobe']],
+    ['North Central', ['Benue','FCT','Kogi','Kwara','Nasarawa','Niger','Plateau']],
+    ['South West', ['Ekiti','Lagos','Ogun','Ondo','Osun','Oyo']],
+    ['South East', ['Abia','Anambra','Ebonyi','Enugu','Imo']],
+    ['South South', ['Akwa Ibom','Bayelsa','Cross River','Delta','Edo','Rivers']]
+  ];
+  return <View style={s.mapWrap}>
+    <View style={s.mapLegend}><View style={s.legendDot}/><Text style={s.mapLegendText}>Selected location</Text><Text style={s.mapLegendText}>·</Text><Text style={s.mapLegendText}>Updates appear when verified</Text></View>
+    {groups.map(([zone,names]) => <View key={zone} style={s.mapZone}>
+      <Text style={s.mapZoneTitle}>{zone.toUpperCase()}</Text>
+      <View style={s.mapTiles}>{names.map(name => {
+        const count = updates.filter(item => item.state_name === name).length;
+        const active = selectedState === name;
+        return <TouchableOpacity accessibilityRole="button" accessibilityLabel={name + (count ? ', '+count+' published updates' : ', no published updates')} key={name} onPress={() => onSelect(name)} style={[s.mapTile,active && s.mapTileActive]}>
+          <Text style={[s.mapTileName,active && s.mapTileNameActive]}>{name}</Text>
+          <Text style={[s.mapTileCount,active && s.mapTileNameActive]}>{count ? count+' updates' : 'No updates'}</Text>
+        </TouchableOpacity>;
+      })}</View>
+    </View>)}
+    <Text style={s.mapDisclaimer}>Schematic state explorer grouped by geopolitical zone; not a geographic boundary map. No voting, turnout or result figures are inferred.</Text>
+  </View>;
+}
+
 export default function App() {
   const [tab, setTab] = useState('Overview');
   const [selectedState, setSelectedState] = useState('Lagos');
@@ -81,6 +107,8 @@ export default function App() {
           <SectionTitle right={`${publishedUpdates.length} PUBLISHED`}>LATEST VERIFIED UPDATES</SectionTitle>
           {connectionState === 'connected' && publishedUpdates.length === 0 ? <Panel title="No published updates yet"><Text style={s.panelText}>When approved information is published by the moderation team, it will appear here with its source and timestamp.</Text></Panel> : null}
           {connectionState === 'connected' && publishedUpdates.slice(0,5).map(item => <View key={item.id} style={s.updateCard}><Text style={s.updateKind}>{String(item.kind).replace(/_/g,' ').toUpperCase()} · PUBLISHED</Text><Text style={s.updateHeadline}>{item.headline}</Text><Text style={s.updateSummary}>{item.summary}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,item.published_at ? new Date(item.published_at).toLocaleString() : null].filter(Boolean).join(' · ')}</Text><Text style={s.updateSource}>{item.source_url}</Text></View>)}
+          <SectionTitle right="36 STATES + FCT">EXPLORE NIGERIA</SectionTitle>
+          <NationalMap selectedState={selectedState} onSelect={name => { setSelectedState(name); setTab("States"); }} updates={publishedUpdates} />
           <SectionTitle right="6 ZONES">GEOGRAPHICAL REACH</SectionTitle>
           <View style={s.zoneWrap}>{zones.filter(z => z !== 'Federal Capital Territory').map(z => <View key={z} style={s.zoneChip}><Text style={s.zoneText}>{z}</Text></View>)}</View>
           <Panel title="Your national dashboard"><Text style={s.panelText}>Explore state profiles, follow verified election information and review how reports are checked. This prototype currently uses a local state directory; live election feeds have not yet been connected.</Text><View style={s.panelRule}/><Text style={s.panelTag}>INDEPENDENT • NON-PARTISAN • TRANSPARENT</Text></Panel>
@@ -89,7 +117,9 @@ export default function App() {
         </>}
 
         {tab === 'States' && <>
-          <SectionTitle right="37 LOCATIONS">STATE DIRECTORY</SectionTitle>
+          <SectionTitle right="37 LOCATIONS">NATIONAL STATE EXPLORER</SectionTitle>
+          <NationalMap selectedState={selectedState} onSelect={setSelectedState} updates={publishedUpdates} />
+          <SectionTitle right="SEARCH">STATE DIRECTORY</SectionTitle>
           <TextInput value={query} onChangeText={setQuery} placeholder="Search a state or FCT..." placeholderTextColor="#6F8979" style={s.search} />
           <View style={s.stateGrid}>{filtered.map(item => <TouchableOpacity key={item.name} onPress={() => setSelectedState(item.name)} style={[s.stateChip, selectedState === item.name && s.stateSelected]}><Text style={[s.stateText, selectedState === item.name && s.stateTextSelected]}>{item.name}</Text></TouchableOpacity>)}</View>
           {filtered.length === 0 && <Text style={s.empty}>No matching state found.</Text>}
@@ -144,7 +174,7 @@ const s = StyleSheet.create({
  stateFeature:{backgroundColor:'#102219',borderWidth:1,borderColor:'#254B36',borderRadius:14,padding:15,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},featureLabel:{fontSize:8,color:'#89A593',fontWeight:'800',letterSpacing:1},featureName:{fontSize:21,color:'#F4F8F5',fontWeight:'900',marginTop:4},featureHint:{fontSize:9,color:'#8DA698',marginTop:3},arrow:{fontSize:22,color:'#D7B85A'},
  zoneWrap:{flexDirection:'row',flexWrap:'wrap',gap:7},zoneChip:{paddingHorizontal:10,paddingVertical:8,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332'},zoneText:{fontSize:9,color:'#B6C8BC',fontWeight:'700'},
  scheduleCard:{backgroundColor:'#102219',borderWidth:1,borderColor:'#2A5139',borderRadius:14,padding:14},scheduleItem:{paddingVertical:3},scheduleType:{fontSize:8,color:'#89A593',fontWeight:'900',letterSpacing:.9},scheduleDate:{fontSize:21,color:'#F4F8F5',fontWeight:'900',marginTop:6},scheduleMeta:{fontSize:9,color:'#9FB1A5',marginTop:3},scheduleDivider:{height:1,backgroundColor:'#284735',marginVertical:13},scheduleLink:{fontSize:9,color:'#56D99A',fontWeight:'900',letterSpacing:.5,marginTop:14},scheduleFoot:{fontSize:8,color:'#82998B',lineHeight:13,marginTop:8},
- search:{backgroundColor:'#102219',borderColor:'#284936',borderWidth:1,borderRadius:11,paddingHorizontal:13,paddingVertical:11,color:'#F4F8F5',fontSize:12,marginBottom:12},stateGrid:{flexDirection:'row',flexWrap:'wrap',gap:7},stateChip:{paddingHorizontal:10,paddingVertical:9,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332'},stateSelected:{backgroundColor:'#145A39',borderColor:'#48C98C'},stateText:{fontSize:10,color:'#B6C8BC',fontWeight:'600'},stateTextSelected:{color:'#FFFFFF',fontWeight:'900'},empty:{color:'#A6B7AC',fontSize:11,marginTop:8},detailLabel:{fontSize:8,color:'#7F9A89',fontWeight:'800',letterSpacing:1,marginTop:13},detailValue:{fontSize:15,color:'#F4F8F5',fontWeight:'800',marginTop:4},
+ mapWrap:{backgroundColor:'#0B1B13',borderWidth:1,borderColor:'#234332',borderRadius:15,padding:11},mapLegend:{flexDirection:'row',alignItems:'center',gap:6,marginBottom:12,flexWrap:'wrap'},legendDot:{width:7,height:7,borderRadius:4,backgroundColor:'#48C98C'},mapLegendText:{fontSize:8,color:'#8FA596',fontWeight:'700'},mapZone:{marginBottom:12},mapZoneTitle:{fontSize:8,color:'#D7B85A',fontWeight:'900',letterSpacing:1,marginBottom:7},mapTiles:{flexDirection:'row',flexWrap:'wrap',gap:6},mapTile:{minWidth:'30%',flexGrow:1,backgroundColor:'#102219',borderWidth:1,borderColor:'#254332',borderRadius:9,paddingVertical:9,paddingHorizontal:7},mapTileActive:{backgroundColor:'#145A39',borderColor:'#48C98C'},mapTileName:{fontSize:9,color:'#DCE8E0',fontWeight:'800'},mapTileNameActive:{color:'#FFFFFF'},mapTileCount:{fontSize:7,color:'#82998B',marginTop:4},mapDisclaimer:{fontSize:8,color:'#789080',lineHeight:13,marginTop:2}, search:{backgroundColor:'#102219',borderColor:'#284936',borderWidth:1,borderRadius:11,paddingHorizontal:13,paddingVertical:11,color:'#F4F8F5',fontSize:12,marginBottom:12},stateGrid:{flexDirection:'row',flexWrap:'wrap',gap:7},stateChip:{paddingHorizontal:10,paddingVertical:9,borderRadius:9,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332'},stateSelected:{backgroundColor:'#145A39',borderColor:'#48C98C'},stateText:{fontSize:10,color:'#B6C8BC',fontWeight:'600'},stateTextSelected:{color:'#FFFFFF',fontWeight:'900'},empty:{color:'#A6B7AC',fontSize:11,marginTop:8},detailLabel:{fontSize:8,color:'#7F9A89',fontWeight:'800',letterSpacing:1,marginTop:13},detailValue:{fontSize:15,color:'#F4F8F5',fontWeight:'800',marginTop:4},
  subheading:{fontSize:10,color:'#D7B85A',fontWeight:'900',letterSpacing:1,marginTop:24,marginBottom:12},statusRow:{flexDirection:'row',gap:11,alignItems:'flex-start',paddingVertical:11,borderBottomWidth:1,borderBottomColor:'#183326'},statusDot:{width:9,height:9,borderRadius:5,marginTop:4},statusCopy:{flex:1},statusTitle:{fontSize:12,color:'#EAF1EC',fontWeight:'800'},statusText:{fontSize:10,color:'#92A99A',lineHeight:16,marginTop:3},
  reviewRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#183326'},reviewNumber:{color:'#D7B85A',fontSize:10,fontWeight:'900'},reviewText:{color:'#C5D4CA',fontSize:11,fontWeight:'600'},smallNote:{color:'#779081',fontSize:9,lineHeight:15,marginTop:15},
  sourceCard:{backgroundColor:'#102219',borderWidth:1,borderColor:'#234332',borderRadius:12,padding:13,marginTop:9},sourceName:{fontSize:12,color:'#F2F7F3',fontWeight:'900'},sourceDesc:{fontSize:10,color:'#9FB1A5',lineHeight:16,marginTop:4},
