@@ -19,5 +19,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install
+      - name: Validate election data
+        run: npm run validate
       - name: Export Android bundle
         run: npx expo export --platform android
