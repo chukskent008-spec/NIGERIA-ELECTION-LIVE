@@ -1,5 +1,6 @@
 name: Deploy public website
 
+# A fresh workflow run avoids duplicate artifacts from a previously retried job.
 on:
   push:
     branches: [main]
