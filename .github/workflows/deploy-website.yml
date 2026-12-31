@@ -51,7 +51,8 @@ jobs:
             process.exit(0);
           }
           try {
-            const endpoint = url.replace(/\\/$/, '') + '/rest/v1/updates?select=id&limit=1';
+            const base = url.endsWith('/') ? url.slice(0, -1) : url;
+            const endpoint = base + '/rest/v1/updates?select=id&limit=1';
             const response = await fetch(endpoint, { headers: { apikey: key } });
             const body = await response.text();
             console.log('Supabase table-route HTTP status:', response.status);
