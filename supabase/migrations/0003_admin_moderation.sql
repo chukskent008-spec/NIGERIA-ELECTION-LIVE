@@ -71,6 +71,15 @@ security definer
 set search_path = public
 as $$
 begin
+  if new.reporter_id is distinct from old.reporter_id
+     or new.category is distinct from old.category
+     or new.state_name is distinct from old.state_name
+     or new.lga_name is distinct from old.lga_name
+     or new.description is distinct from old.description
+     or new.consent_to_review is distinct from old.consent_to_review
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Report content and reporter details are immutable after submission';
+  end if;
   if old.status is distinct from new.status
      or old.reviewer_note is distinct from new.reviewer_note then
     new.reviewed_at := now();
