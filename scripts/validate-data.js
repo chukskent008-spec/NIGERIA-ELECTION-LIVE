@@ -4,6 +4,7 @@ const electionSource = fs.readFileSync('src/data/election.js', 'utf8');
 const schema = fs.readFileSync('supabase/migrations/0001_initial_schema.sql', 'utf8');
 const backendGuide = fs.readFileSync('docs/BACKEND_SETUP.md', 'utf8');
 const appSource = fs.readFileSync('App.js', 'utf8');
+const citizenSchema = fs.readFileSync('supabase/migrations/0002_citizen_report_intake.sql', 'utf8');
 
 const stateCount = (statesSource.match(/\{name:/g) || []).length;
 const expectedZones = ['North Central', 'North East', 'North West', 'South East', 'South South', 'South West'];
@@ -20,7 +21,12 @@ const checks = [
   [schema.includes('enable row level security'), 'Row Level Security is enabled on backend tables'],
   [schema.includes("status = 'published'"), 'Public update reads are restricted to published records'],
   [/no anon\/authenticated insert, update or delete policies/i.test(schema), 'Public clients are not granted direct write access'],
-  [backendGuide.includes('service-role key'), 'Backend guide documents server-only privileged credentials']
+  [backendGuide.includes('service-role key'), 'Backend guide documents server-only privileged credentials'],
+  [citizenSchema.includes('references auth.users(id)') && citizenSchema.includes('reporter_id = auth.uid()'), 'Citizen submissions are tied to authenticated users'],
+  [citizenSchema.includes("default 'pending_review'") && citizenSchema.includes("status = 'pending_review'"), 'Citizen submissions enter moderation by default'],
+  [citizenSchema.includes('enable row level security') && citizenSchema.includes('for select to authenticated'), 'Citizen submissions have private row-level access controls'],
+  [/no public\/anonymous insert/i.test(citizenSchema), 'Anonymous citizen report submissions are disabled'],
+  [citizenSchema.includes('length(trim(description)) between 30 and 2000'), 'Citizen report descriptions have length limits']
 ];
 
 let failed = false;
