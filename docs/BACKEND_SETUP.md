@@ -74,3 +74,17 @@ This registers the official INEC website, INEC press releases, the 2027 election
 The mobile Control Room now includes a **Publish a verified official update** panel. It is shown only to accounts already provisioned in `election_admins`. Select a registered source, choose the information type and state, add the headline and summary, and explain the verification checks. Publishing is immediate, so use it only after a human has checked the original source.
 
 The public website continues to show only rows with `status = 'published'`. This is a human-reviewed publishing workflow, not automatic INEC or IReV ingestion. Do not imply that the site monitors every source automatically.
+
+
+## Public website reporting and admin-only sign-in (migration 0006)
+
+After applying migrations 0001–0005, run `supabase/migrations/0006_public_website_reports.sql` in the Supabase SQL Editor.
+
+- The public website does not require an account to browse or submit a private report.
+- Anonymous visitors may insert a report only with a null reporter ID, consent set to true and status fixed to `pending_review`.
+- Anonymous visitors receive no SELECT access to report records. Raw submissions remain private.
+- Only signed-in users with an active `election_admins` record can view and review the report queue on the website.
+- Admin review status and internal notes remain protected by the existing moderation policies and audit trigger.
+- The Android app's existing account-based reporting is unchanged.
+
+**Abuse protection:** Anonymous submission can attract spam. Before promoting the public report form for high-volume election-day use, add server-verified CAPTCHA/bot protection and rate limiting (for example, through a trusted Edge Function). Never expose a service-role key in the website.
