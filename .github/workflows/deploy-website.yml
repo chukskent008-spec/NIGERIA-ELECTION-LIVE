@@ -40,7 +40,7 @@ jobs:
           const key = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
           if (!url || !key) throw new Error('Missing GitHub Actions secrets: EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.');
           if (!url.startsWith('https://') || !key.startsWith('sb_publishable_')) throw new Error('Supabase URL or publishable key has an unexpected format.');
-          const source = 'window.NEL_CONFIG = ' + JSON.stringify({url, key}) + ';\\n';
+          const source = 'window.NEL_CONFIG = ' + JSON.stringify({url, key}) + ';\n';
           fs.writeFileSync('web/config.js', source, 'utf8');
           new Function(source.replace('window.NEL_CONFIG = ', 'const NEL_CONFIG = '));
           console.log('Public database config generated and JavaScript syntax verified.');
