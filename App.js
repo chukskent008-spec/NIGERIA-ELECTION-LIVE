@@ -315,6 +315,8 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [publishedUpdates, setPublishedUpdates] = useState([]);
   const [publishedCitizenReports, setPublishedCitizenReports] = useState([]);
+  const [candidateTotals, setCandidateTotals] = useState([]);
+  const [candidateResultMessage, setCandidateResultMessage] = useState('');
   const [connectionState, setConnectionState] = useState(isSupabaseConfigured ? 'loading' : 'not_configured');
   const [lastRefresh, setLastRefresh] = useState(null);
   const [sessionUser, setSessionUser] = useState(null);
@@ -341,6 +343,10 @@ export default function App() {
       if (updatesResult.error || citizenResult.error) { setConnectionState('error'); return; }
       setPublishedUpdates(updatesResult.data || []);
       setPublishedCitizenReports(citizenResult.data || []);
+      const candidateResult = await supabase.from('candidate_vote_totals').select('election_event_id,state_name,candidate_id,candidate_name,party_name,party_abbreviation,total_votes,polling_units_reported,latest_result_at').order('total_votes',{ascending:false});
+      if (!active) return;
+      if (candidateResult.error) setCandidateResultMessage('Candidate totals will appear after the candidate-results database migration is applied.');
+      else { setCandidateTotals(candidateResult.data || []); setCandidateResultMessage(''); }
       setLastRefresh(new Date());
       setConnectionState('connected');
     }
@@ -405,8 +411,13 @@ export default function App() {
         </>}
 
         {tab === 'Results' && <>
-          <SectionTitle right="NO FIGURES PUBLISHED">RESULTS CENTRE</SectionTitle>
-          <Panel title={visibleUpdates.length ? 'Published result updates' : 'No published result updates'}><Text style={s.panelText}>{connectionState !== 'connected' ? 'Connect the app to the database to check for published result updates.' : visibleUpdates.length ? 'These are published result-related updates. Check each source and declaration label before treating information as an official result.' : 'No result updates have been published. The app will not display invented or estimated figures as official results.'}</Text></Panel>
+          <SectionTitle right="POLLING-UNIT TALLIES">LIVE CANDIDATE VOTE TRACKER</SectionTitle>
+          <Text style={s.panelText}>Candidate totals are calculated from polling-unit results that have been verified and published. No individual voter identity or ballot choice is collected.</Text>
+          <Text style={s.formLabel}>SELECT STATE OR FCT</Text>
+          <View style={s.choiceWrap}>{stateDirectory.map(item=><TouchableOpacity key={item.name} onPress={()=>setSelectedState(item.name)} style={[s.choiceChip,selectedState===item.name&&s.choiceActive]}><Text style={[s.choiceText,selectedState===item.name&&s.choiceTextActive]}>{item.name}</Text></TouchableOpacity>)}</View>
+          {candidateResultMessage ? <Panel title="Candidate results not connected"><Text style={s.panelText}>{candidateResultMessage}</Text></Panel> : null}
+          {candidateTotals.filter(item=>item.state_name===selectedState).length===0 ? <Panel title={'No published candidate totals for '+selectedState}><Text style={s.panelText}>No verified polling-unit candidate results have been published for this state yet. This is not a zero-vote result.</Text></Panel> : candidateTotals.filter(item=>item.state_name===selectedState).map(item=><View key={item.candidate_id} style={s.updateCard}><Text style={s.updateKind}>{item.party_abbreviation || item.party_name}</Text><Text style={s.updateHeadline}>{item.candidate_name}</Text><Text style={s.metricValue}>{Number(item.total_votes).toLocaleString()}</Text><Text style={s.updateMeta}>{Number(item.polling_units_reported).toLocaleString()} polling units reported{item.latest_result_at?' · Updated '+new Date(item.latest_result_at).toLocaleString():''}</Text></View>)}
+          <Panel title={visibleUpdates.length ? 'Other published result updates' : 'No additional result updates'}><Text style={s.panelText}>{connectionState !== 'connected' ? 'Connect the app to the database to check for published result updates.' : visibleUpdates.length ? 'These are published result-related notices and documents. Check their source and declaration label.' : 'No additional result notices have been published.'}</Text></Panel>
           {connectionState === 'connected' && visibleUpdates.map(item => <View key={item.id} style={s.updateCard}><Text style={s.updateKind}>RESULT UPDATE · PUBLISHED</Text><Text style={s.updateHeadline}>{item.headline}</Text><Text style={s.updateSummary}>{item.summary}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,item.published_at ? new Date(item.published_at).toLocaleString() : null].filter(Boolean).join(' · ')}</Text><Text style={s.updateSource}>{item.source_url}</Text></View>)}
           <Text style={s.subheading}>HOW RESULTS WILL BE LABELLED</Text>
           <View style={s.statusRow}><View style={[s.statusDot,{backgroundColor:'#48C98C'}]}/><View style={s.statusCopy}><Text style={s.statusTitle}>Officially declared</Text><Text style={s.statusText}>Results attributed to the authorised electoral body.</Text></View></View>
