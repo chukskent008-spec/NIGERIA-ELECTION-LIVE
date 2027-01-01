@@ -19,6 +19,7 @@ function publicReportForm(){
   if(!$('report-consent').checked){msg.textContent='Please confirm consent to private review.';return;}
   const btn=$('report-submit');btn.disabled=true;btn.textContent='Submitting…';
   const payload={category:$('report-category').value,state_name:$('report-state').value,lga_name:$('report-lga').value.trim()||null,description,observed_at:$('report-observed').value?new Date($('report-observed').value).toISOString():null,consent_to_review:true,status:'pending_review'};
+  if(!supabase){btn.disabled=false;btn.textContent='Submit private report';msg.textContent='The report service is not connected. Please try again later.';return;}
   const {error}=await supabase.from('citizen_report_submissions').insert(payload);
   btn.disabled=false;btn.textContent='Submit private report';
   msg.textContent=error?'Could not submit: '+error.message:'Thank you. Your report has been received privately and is awaiting admin review.';
@@ -64,6 +65,8 @@ function setupPageNavigation(){
   window.scrollTo({top:0,behavior:'smooth'});
  }
  links.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.pageTarget);}));
+ const closeButton=document.querySelector('.menu-close');if(closeButton)closeButton.addEventListener('click',()=>{if(menu)menu.open=false;});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu)menu.open=false;});
  const initial=location.hash?links.find(a=>a.getAttribute('href')===location.hash)?.dataset.pageTarget:'overview';
  showPage(initial||'overview',false);
 }
