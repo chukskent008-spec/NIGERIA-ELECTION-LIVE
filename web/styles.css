@@ -5,3 +5,18 @@
 
 /* Public report form and admin-only moderation area */
 .admin-panel{margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--panel)}.admin-login{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}.admin-login summary{cursor:pointer;color:var(--gold);font-weight:700}.admin-login form{max-width:520px;padding-top:12px}.admin-panel h3{color:var(--gold)}.admin-panel .report-item{background:#081b11}.admin-panel .review-status,.admin-panel .review-note{width:100%;margin-top:6px;background:#07180f;border:1px solid #315c3e;border-radius:8px;color:var(--white);padding:12px;font:inherit}.admin-panel .save-review{margin-top:8px}
+
+/* Compact menu and single-section navigation */
+.top{min-height:76px;flex-direction:row;align-items:center;flex-wrap:nowrap}
+.site-menu{position:relative;margin-left:auto;flex:0 0 auto}
+.site-menu summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;background:#123522;border:1px solid #416a4b;color:#f5f8f4;border-radius:10px;padding:12px 17px;font-weight:800}
+.site-menu summary::-webkit-details-marker{display:none}
+.site-menu[open] summary{border-color:var(--gold);color:var(--gold)}
+.menu-icon{font-size:20px;line-height:1}.menu-chevron{font-size:12px;color:var(--gold)}
+.menu-links{position:absolute;right:0;top:calc(100% + 10px);width:min(290px,calc(100vw - 36px));padding:9px;background:#0a1d12;border:1px solid #315c3e;border-radius:12px;box-shadow:0 18px 50px #0009;display:flex;flex-direction:column;gap:3px;z-index:20}
+.menu-links a{display:block;padding:12px 13px;border-radius:8px;font-size:15px;color:#eaf2ec}
+.menu-links a:hover,.menu-links a.active{background:#173b27;color:var(--gold)}
+.menu-links .app-link{border:1px solid #947a32;margin-top:5px;text-align:center}
+[data-page].page-hidden{display:none!important}
+main{min-height:65vh}
+@media(max-width:760px){.top{flex-direction:row;align-items:center;padding:12px 16px}.identity img{width:42px;height:42px}.identity b{font-size:13px}.identity small{font-size:9px}.site-menu summary{padding:10px 12px}.menu-links{position:fixed;top:72px;right:14px;max-height:calc(100dvh - 90px);overflow-y:auto}.section{scroll-margin-top:15px}}
