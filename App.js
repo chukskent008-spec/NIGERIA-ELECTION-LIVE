@@ -281,7 +281,9 @@ function AdminControlRoom({user}) {
   </View>;
 }
 
-function NationalMap({selectedState, onSelect, updates}) {
+function stateCountKey(value) { const n=String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.,]/g,''); if (['federal capital territory','abuja','fct','fct abuja'].includes(n)) return 'fct'; return n.replace(/\s+state$/,''); }
+
+function NationalMap({selectedState, onSelect, updates, citizenReports}) {
   const groups = [
     ['North West', ['Jigawa','Kaduna','Kano','Katsina','Kebbi','Sokoto','Zamfara']],
     ['North East', ['Adamawa','Bauchi','Borno','Gombe','Taraba','Yobe']],
@@ -295,7 +297,7 @@ function NationalMap({selectedState, onSelect, updates}) {
     {groups.map(([zone,names]) => <View key={zone} style={s.mapZone}>
       <Text style={s.mapZoneTitle}>{zone.toUpperCase()}</Text>
       <View style={s.mapTiles}>{names.map(name => {
-        const count = updates.filter(item => item.state_name === name).length;
+        const count = [...updates,...citizenReports].filter(item => stateCountKey(item.state_name) === stateCountKey(name)).length;
         const active = selectedState === name;
         return <TouchableOpacity accessibilityRole="button" accessibilityLabel={name + (count ? ', '+count+' published updates' : ', no published updates')} key={name} onPress={() => onSelect(name)} style={[s.mapTile,active && s.mapTileActive]}>
           <Text style={[s.mapTileName,active && s.mapTileNameActive]}>{name}</Text>
@@ -332,7 +334,7 @@ export default function App() {
       if (!isSupabaseConfigured || !supabase) { setConnectionState('not_configured'); return; }
       setConnectionState('loading');
       const [updatesResult,citizenResult] = await Promise.all([
-        supabase.from('updates').select('id,kind,headline,summary,state_name,lga_name,source_url,observed_at,published_at,verification_note').eq('status','published').order('published_at',{ascending:false}).limit(40),
+        supabase.from('updates').select('id,kind,headline,summary,state_name,lga_name,source_url,observed_at,published_at,verification_note').eq('status','published').order('published_at',{ascending:false}).limit(1000),
         supabase.from('citizen_report_publications').select('id,category,state_name,lga_name,headline,summary,observed_at,verification_note,published_at').order('published_at',{ascending:false}).limit(40)
       ]);
       if (!active) return;
@@ -384,7 +386,7 @@ export default function App() {
           {connectionState === 'connected' && publishedUpdates.length === 0 ? <Panel title="No published updates yet"><Text style={s.panelText}>When approved information is published by the moderation team, it will appear here with its source and timestamp.</Text></Panel> : null}
           {connectionState === 'connected' && publishedUpdates.slice(0,5).map(item => <View key={item.id} style={s.updateCard}><Text style={s.updateKind}>{String(item.kind).replace(/_/g,' ').toUpperCase()} · PUBLISHED</Text><Text style={s.updateHeadline}>{item.headline}</Text><Text style={s.updateSummary}>{item.summary}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,item.published_at ? new Date(item.published_at).toLocaleString() : null].filter(Boolean).join(' · ')}</Text><Text style={s.updateSource}>{item.source_url}</Text></View>)}
           <SectionTitle right="36 STATES + FCT">EXPLORE NIGERIA</SectionTitle>
-          <NationalMap selectedState={selectedState} onSelect={name => { setSelectedState(name); setTab("States"); }} updates={publishedUpdates} />
+          <NationalMap selectedState={selectedState} onSelect={name => { setSelectedState(name); setTab("States"); }} updates={publishedUpdates} citizenReports={publishedCitizenReports} />
           <SectionTitle right="6 ZONES">GEOGRAPHICAL REACH</SectionTitle>
           <View style={s.zoneWrap}>{zones.filter(z => z !== 'Federal Capital Territory').map(z => <View key={z} style={s.zoneChip}><Text style={s.zoneText}>{z}</Text></View>)}</View>
           <Panel title="Your national dashboard"><Text style={s.panelText}>Explore state profiles, follow verified election information and review how reports are checked. This prototype currently uses a local state directory; live election feeds have not yet been connected.</Text><View style={s.panelRule}/><Text style={s.panelTag}>INDEPENDENT • NON-PARTISAN • TRANSPARENT</Text></Panel>
