@@ -230,8 +230,8 @@ function AdminControlRoom({user}) {
     setBusy(false);
     if (error) setMessage('Review update failed: '+error.message);
     else {
-      setMessage('Review saved. This report remains private; approval here does not publish it.');
-      setSelected(null); setNote(''); await load();
+      setMessage('Review saved. Publication controls have been refreshed below. This report remains private until you publish its redacted version.');
+      await load();
     }
   };
 
