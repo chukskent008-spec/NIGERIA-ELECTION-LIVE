@@ -110,7 +110,8 @@ function setupPageNavigation(){
   window.scrollTo({top:0,behavior:'smooth'});
  }
  links.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.pageTarget);}));
- const closeButton=document.querySelector('.menu-close');if(closeButton)closeButton.addEventListener('click',()=>{if(menu)menu.open=false;});\n document.addEventListener('click',e=>{if(menu&&menu.open&&!menu.contains(e.target))menu.open=false;});
+ const closeButton=document.querySelector('.menu-close');if(closeButton)closeButton.addEventListener('click',()=>{if(menu)menu.open=false;});
+ document.addEventListener('click',e=>{if(menu&&menu.open&&!menu.contains(e.target))menu.open=false;});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu)menu.open=false;});
  const initial=location.hash?links.find(a=>a.getAttribute('href')===location.hash)?.dataset.pageTarget:'overview';
  showPage(initial||'overview',false);
