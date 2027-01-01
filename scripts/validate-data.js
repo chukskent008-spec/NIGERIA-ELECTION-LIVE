@@ -8,6 +8,7 @@ const citizenSchema = fs.readFileSync('supabase/migrations/0002_citizen_report_i
 const supabaseClient = fs.readFileSync('src/lib/supabase.js', 'utf8');
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const adminSchema = fs.readFileSync('supabase/migrations/0003_admin_moderation.sql', 'utf8');
+const publicationSchema = fs.readFileSync('supabase/migrations/0008_citizen_report_publication.sql', 'utf8');
 
 const stateCount = (statesSource.match(/\{name:/g) || []).length;
 const expectedZones = ['North Central', 'North East', 'North West', 'South East', 'South South', 'South West'];
@@ -41,7 +42,9 @@ const checks = [
   [adminSchema.includes('citizen_report_review_audit') && adminSchema.includes('citizen_report_review_audit_trigger'), 'Moderation decisions are audit-logged'],
   [adminSchema.includes('Report content and reporter details are immutable'), 'Moderators cannot alter original submitted report content'],
   [appSource.includes('function AdminControlRoom') && appSource.includes('Restricted control room'), 'Protected administrator control room is present'],
-  [appSource.includes('Public publication requires a separate trusted process'), 'Review approval is kept separate from public publication']
+  [publicationSchema.includes('Admins can publish verified citizen reports') && publicationSchema.includes('Public can read curated citizen report publications'), 'Only admins can publish verified, redacted reports to the public feed'],
+  [appSource.includes('PUBLISH REPORT TO EVERYONE') && appSource.includes('citizen_report_publications'), 'Android admin can publish and unpublish curated citizen reports'],
+  [publicationSchema.includes('published_by uuid not null') && !publicationSchema.includes('reporter_id'), 'Public publication records do not expose reporter identity']
 ];
 
 let failed = false;
