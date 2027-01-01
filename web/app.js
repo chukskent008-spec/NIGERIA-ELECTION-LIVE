@@ -52,7 +52,23 @@ async function handleSession(session){
  const {data:role}=await supabase.from('election_admins').select('is_active').eq('user_id',session.user.id).maybeSingle();
  if(role?.is_active)adminPanel(session.user);else{await supabase.auth.signOut();if(root)adminLoginForm();}
 }
+function setupPageNavigation(){
+ const menu=document.querySelector('.site-menu');
+ const links=[...document.querySelectorAll('[data-page-target]')];
+ const pages=[...document.querySelectorAll('[data-page]')];
+ function showPage(name,updateHash=true){
+  pages.forEach(p=>p.classList.toggle('page-hidden',p.dataset.page!==name));
+  links.forEach(a=>a.classList.toggle('active',a.dataset.pageTarget===name));
+  if(menu)menu.open=false;
+  if(updateHash){const target=links.find(a=>a.dataset.pageTarget===name);if(target)history.replaceState(null,'',target.getAttribute('href'));}
+  window.scrollTo({top:0,behavior:'smooth'});
+ }
+ links.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.pageTarget);}));
+ const initial=location.hash?links.find(a=>a.getAttribute('href')===location.hash)?.dataset.pageTarget:'overview';
+ showPage(initial||'overview',false);
+}
 function init(){
+ setupPageNavigation();
  states.forEach(s=>{const o=document.createElement('option');o.value=s[0];o.textContent=s[0];$('state-filter').append(o);});
  $('state-search').addEventListener('input',renderStates);$('search').addEventListener('input',renderUpdates);$('kind').addEventListener('change',renderUpdates);$('state-filter').addEventListener('change',()=>{selectedState=$('state-filter').value;renderStates();renderUpdates();});$('clear-state').onclick=()=>{selectedState='';$('state-filter').value='';renderStates();renderUpdates();};$('refresh').onclick=load;load();
  publicReportForm();
