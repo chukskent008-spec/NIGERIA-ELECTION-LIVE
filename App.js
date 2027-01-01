@@ -196,6 +196,10 @@ function AdminControlRoom({user}) {
   const [filter,setFilter] = useState('pending_review');
   const [message,setMessage] = useState('');
   const [busy,setBusy] = useState(false);
+  const [publications,setPublications] = useState([]);
+  const [publicHeadline,setPublicHeadline] = useState('');
+  const [publicSummary,setPublicSummary] = useState('');
+  const [publicVerification,setPublicVerification] = useState('');
 
   const load = async () => {
     if (!supabase || !user) { setChecking(false); return; }
@@ -205,11 +209,14 @@ function AdminControlRoom({user}) {
       setIsAdmin(false); setChecking(false); return;
     }
     setIsAdmin(true);
-    const result = await supabase.from('citizen_report_submissions')
-      .select('id,category,state_name,lga_name,description,status,created_at,reviewer_note,reviewed_at')
-      .order('created_at',{ascending:false}).limit(100);
+    const [result,pubResult] = await Promise.all([
+      supabase.from('citizen_report_submissions').select('id,category,state_name,lga_name,description,observed_at,status,created_at,reviewer_note,reviewed_at').order('created_at',{ascending:false}).limit(100),
+      supabase.from('citizen_report_publications').select('id,report_id,published_at')
+    ]);
     if (result.error) setMessage('Could not load review queue: '+result.error.message);
     else setReports(result.data || []);
+    if (pubResult.error) setMessage('Could not load publication status: '+pubResult.error.message);
+    else setPublications(pubResult.data || []);
     setChecking(false);
   };
   React.useEffect(() => { load(); }, [user?.id]);
@@ -250,13 +257,25 @@ function AdminControlRoom({user}) {
       <Text style={s.updateMeta}>{[report.state_name,report.lga_name,new Date(report.created_at).toLocaleString()].filter(Boolean).join(' · ')}</Text>
       <Text style={s.updateSummary}>{report.description}</Text>
       {report.reviewer_note ? <Text style={s.updateMeta}>Previous note: {report.reviewer_note}</Text> : null}
-      <TouchableOpacity onPress={()=>{setSelected(selected?.id===report.id?null:report);setNote(report.reviewer_note||'');}} style={s.secondaryButton}><Text style={s.secondaryButtonText}>{selected?.id===report.id?'CLOSE REVIEW':'REVIEW REPORT'}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={()=>{setSelected(selected?.id===report.id?null:report);setNote(report.reviewer_note||'');setPublicHeadline('Verified election report · '+report.state_name);setPublicSummary('');setPublicVerification('');}} style={s.secondaryButton}><Text style={s.secondaryButtonText}>{selected?.id===report.id?'CLOSE REVIEW':'REVIEW REPORT'}</Text></TouchableOpacity>
       {selected?.id===report.id ? <>
         <Text style={s.formLabel}>INTERNAL REVIEW NOTE</Text>
         <TextInput value={note} onChangeText={setNote} placeholder="Record verification steps or reason for decision" placeholderTextColor="#6F8979" multiline maxLength={1000} style={[s.formInput,s.formTextArea]}/>
         <Text style={s.formLabel}>SET REVIEW STATUS</Text>
         <View style={s.choiceWrap}>{statusOptions.map(([value,label])=><TouchableOpacity disabled={busy} key={value} onPress={()=>changeStatus(report,value)} style={[s.choiceChip,report.status===value&&s.choiceActive]}><Text style={[s.choiceText,report.status===value&&s.choiceTextActive]}>{label}</Text></TouchableOpacity>)}</View>
-        <Text style={s.formMessage}>All changes are audit-logged. Public publication requires a separate trusted process.</Text>
+        <Text style={s.formMessage}>Review decisions are audit-logged. A report only becomes public after you separately prepare and publish a redacted summary.</Text>
+        {report.status==='verified' ? <>
+          <Text style={s.formLabel}>PUBLIC HEADLINE</Text>
+          <TextInput value={publicHeadline} onChangeText={setPublicHeadline} maxLength={160} placeholder="Write a clear public headline" placeholderTextColor="#6F8979" style={s.formInput}/>
+          <Text style={s.formLabel}>PUBLIC SUMMARY (DO NOT INCLUDE REPORTER DETAILS)</Text>
+          <TextInput value={publicSummary} onChangeText={setPublicSummary} multiline maxLength={1200} placeholder="Write a concise, redacted summary for the public" placeholderTextColor="#6F8979" style={[s.formInput,s.formTextArea]}/>
+          <Text style={s.formLabel}>VERIFICATION NOTE</Text>
+          <TextInput value={publicVerification} onChangeText={setPublicVerification} multiline maxLength={1000} placeholder="Explain what was checked and what is confirmed" placeholderTextColor="#6F8979" style={[s.formInput,s.formTextArea]}/>
+          {publications.some(p=>p.report_id===report.id) ? <>
+            <Text style={s.formMessage}>This report is currently published to the public feed.</Text>
+            <TouchableOpacity disabled={busy} onPress={async()=>{setBusy(true);const {error}=await supabase.from('citizen_report_publications').delete().eq('report_id',report.id);setBusy(false);setMessage(error?'Could not unpublish: '+error.message:'Report unpublished from public feeds.');await load();}} style={s.secondaryButton}><Text style={s.secondaryButtonText}>UNPUBLISH REPORT</Text></TouchableOpacity>
+          </> : <TouchableOpacity disabled={busy} onPress={async()=>{if(publicHeadline.trim().length<8||publicSummary.trim().length<30||publicVerification.trim().length<10){setMessage('Add a headline, a public summary of at least 30 characters, and a verification note of at least 10 characters.');return;}setBusy(true);const {data:auth}=await supabase.auth.getUser();const {error}=await supabase.from('citizen_report_publications').insert({report_id:report.id,category:report.category,state_name:report.state_name,lga_name:report.lga_name,headline:publicHeadline.trim(),summary:publicSummary.trim(),observed_at:report.observed_at,verification_note:publicVerification.trim(),published_by:auth.user.id});setBusy(false);setMessage(error?'Could not publish: '+error.message:'Verified report published to the website and app.');await load();}} style={s.primaryButton}><Text style={s.primaryButtonText}>PUBLISH REPORT TO EVERYONE</Text></TouchableOpacity>}
+        </> : null}
       </>:null}
     </View>)}
   </View>;
@@ -293,6 +312,7 @@ export default function App() {
   const [selectedState, setSelectedState] = useState('Lagos');
   const [query, setQuery] = useState('');
   const [publishedUpdates, setPublishedUpdates] = useState([]);
+  const [publishedCitizenReports, setPublishedCitizenReports] = useState([]);
   const [connectionState, setConnectionState] = useState(isSupabaseConfigured ? 'loading' : 'not_configured');
   const [lastRefresh, setLastRefresh] = useState(null);
   const [sessionUser, setSessionUser] = useState(null);
@@ -311,15 +331,14 @@ export default function App() {
     async function loadPublishedUpdates() {
       if (!isSupabaseConfigured || !supabase) { setConnectionState('not_configured'); return; }
       setConnectionState('loading');
-      const { data, error } = await supabase
-        .from('updates')
-        .select('id,kind,headline,summary,state_name,lga_name,source_url,observed_at,published_at,verification_note')
-        .eq('status', 'published')
-        .order('published_at', { ascending: false })
-        .limit(40);
+      const [updatesResult,citizenResult] = await Promise.all([
+        supabase.from('updates').select('id,kind,headline,summary,state_name,lga_name,source_url,observed_at,published_at,verification_note').eq('status','published').order('published_at',{ascending:false}).limit(40),
+        supabase.from('citizen_report_publications').select('id,category,state_name,lga_name,headline,summary,observed_at,verification_note,published_at').order('published_at',{ascending:false}).limit(40)
+      ]);
       if (!active) return;
-      if (error) { setConnectionState('error'); return; }
-      setPublishedUpdates(data || []);
+      if (updatesResult.error || citizenResult.error) { setConnectionState('error'); return; }
+      setPublishedUpdates(updatesResult.data || []);
+      setPublishedCitizenReports(citizenResult.data || []);
       setLastRefresh(new Date());
       setConnectionState('connected');
     }
@@ -397,6 +416,7 @@ export default function App() {
           <SectionTitle right="NO ACTIVE REPORTS">INCIDENT CENTRE</SectionTitle>
           <Panel title={visibleUpdates.length ? 'Published incident updates' : 'No published incident reports'}><Text style={s.panelText}>{connectionState !== 'connected' ? 'Connect the app to the database to check for published incident reports.' : visibleUpdates.length ? 'Only reports approved for publication are shown below.' : 'No incident reports have been published. Reports must pass review before appearing here.'}</Text></Panel>
           {connectionState === 'connected' && visibleUpdates.map(item => <View key={item.id} style={s.updateCard}><Text style={s.updateKind}>INCIDENT · PUBLISHED</Text><Text style={s.updateHeadline}>{item.headline}</Text><Text style={s.updateSummary}>{item.summary}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,item.observed_at ? `Observed ${new Date(item.observed_at).toLocaleString()}` : null].filter(Boolean).join(' · ')}</Text><Text style={s.updateSource}>{item.source_url}</Text></View>)}
+          {connectionState === 'connected' && publishedCitizenReports.map(item => <View key={'citizen-'+item.id} style={s.updateCard}><Text style={s.updateKind}>CITIZEN REPORT · VERIFIED & PUBLISHED</Text><Text style={s.updateHeadline}>{item.headline}</Text><Text style={s.updateSummary}>{item.summary}</Text><Text style={s.updateMeta}>{[item.state_name,item.lga_name,item.observed_at ? `Observed ${new Date(item.observed_at).toLocaleString()}` : null,`Published ${new Date(item.published_at).toLocaleString()}`].filter(Boolean).join(' · ')}</Text><Text style={s.updateSource}>{item.verification_note}</Text></View>)}
           <Text style={s.subheading}>REPORT REVIEW STAGES</Text>
           {['Received — awaiting checks','Corroborating — evidence being reviewed','Verified — supported by reliable evidence','Disputed or false — clearly marked'].map((v,i) => <View key={v} style={s.reviewRow}><Text style={s.reviewNumber}>0{i+1}</Text><Text style={s.reviewText}>{v}</Text></View>)}
           <Text style={s.smallNote}>No public user-submitted incident form is enabled yet. This avoids publishing unmoderated claims.</Text>
