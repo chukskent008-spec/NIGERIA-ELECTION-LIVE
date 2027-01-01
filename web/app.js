@@ -89,7 +89,7 @@ function setupPageNavigation(){
 function init(){
  setupPageNavigation();
  states.forEach(s=>{const o=document.createElement('option');o.value=s[0];o.textContent=s[0];$('state-filter').append(o);});
- $('state-search').addEventListener('input',renderStates);$('search').addEventListener('input',renderUpdates);$('kind').addEventListener('change',renderUpdates);$('state-filter').addEventListener('change',()=>{selectedState=$('state-filter').value;renderStates();renderUpdates();});$('clear-state').onclick=()=>{selectedState='';$('state-filter').value='';renderStates();renderUpdates();};$('refresh').onclick=load;load();
+ $('state-search').addEventListener('input',renderStates);if($('candidate-state'))$('candidate-state').addEventListener('change',renderCandidateTotals);$('search').addEventListener('input',renderUpdates);$('kind').addEventListener('change',renderUpdates);$('state-filter').addEventListener('change',()=>{selectedState=$('state-filter').value;renderStates();renderUpdates();});$('clear-state').onclick=()=>{selectedState='';$('state-filter').value='';renderStates();renderUpdates();};$('refresh').onclick=load;load();
  publicReportForm();
  if(supabase){supabase.auth.getSession().then(({data})=>handleSession(data.session));supabase.auth.onAuthStateChange((_event,session)=>{if(_event!=='INITIAL_SESSION')handleSession(session);});}
  else{$('report-auth').textContent='Public report submission is unavailable because the database is not configured.';if($('admin-area'))$('admin-area').textContent='Administrator sign-in is unavailable.';}
