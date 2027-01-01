@@ -187,6 +187,58 @@ function OfficialUpdatePublisher({user}) {
   </Panel>;
 }
 
+
+function CandidateResultAdmin() {
+ const [events,setEvents]=useState([]),[candidates,setCandidates]=useState([]),[results,setResults]=useState([]);
+ const [eventId,setEventId]=useState(''),[title,setTitle]=useState(''),[slug,setSlug]=useState(''),[level,setLevel]=useState('national'),[scheduled,setScheduled]=useState(''),[eventNote,setEventNote]=useState('');
+ const [stateName,setStateName]=useState('Lagos'),[candidateName,setCandidateName]=useState(''),[party,setParty]=useState(''),[abbr,setAbbr]=useState('');
+ const [lga,setLga]=useState(''),[ward,setWard]=useState(''),[puCode,setPuCode]=useState(''),[puName,setPuName]=useState(''),[votes,setVotes]=useState(''),[sourceName,setSourceName]=useState('INEC'),[sourceUrl,setSourceUrl]=useState(''),[docUrl,setDocUrl]=useState(''),[verifyNote,setVerifyNote]=useState('');
+ const [candidateId,setCandidateId]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ const load=async()=>{if(!supabase)return;const [e,c,r]=await Promise.all([supabase.from('election_events').select('id,title,scheduled_for').order('scheduled_for',{ascending:false}),supabase.from('election_candidates').select('id,election_event_id,state_name,candidate_name,party_name,party_abbreviation').order('candidate_name'),supabase.from('polling_unit_candidate_results').select('id,state_name,lga_name,polling_unit_code,votes,source_name,source_url,verification_status,verification_note,election_candidates(candidate_name,party_name)').order('created_at',{ascending:false}).limit(60)]);if(e.error||c.error||r.error){setMessage('Could not load result controls: '+(e.error||c.error||r.error).message);return;}setEvents(e.data||[]);setCandidates(c.data||[]);setResults(r.data||[]);if(!eventId&&e.data?.length)setEventId(e.data[0].id);};
+ React.useEffect(()=>{load();},[]);
+ const eligible=candidates.filter(c=>c.election_event_id===eventId&&c.state_name===stateName);
+ const createEvent=async()=>{if(!title.trim()||!slug.trim()||!scheduled){setMessage('Enter event title, slug and the INEC-confirmed scheduled date.');return;}setBusy(true);const {error}=await supabase.from('election_events').insert({title:title.trim(),slug:slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g,'-'),election_level:level,scheduled_for:scheduled,schedule_note:eventNote.trim()||null});setBusy(false);setMessage(error?'Could not create event: '+error.message:'Election event created.');if(!error){setTitle('');setSlug('');await load();}};
+ const addCandidate=async()=>{if(!eventId||candidateName.trim().length<2||party.trim().length<2){setMessage('Choose an event and enter the candidate and party names from official nomination records.');return;}setBusy(true);const {error}=await supabase.from('election_candidates').insert({election_event_id:eventId,state_name:stateName,candidate_name:candidateName.trim(),party_name:party.trim(),party_abbreviation:abbr.trim()||null});setBusy(false);setMessage(error?'Could not add candidate: '+error.message:'Candidate added.');if(!error){setCandidateName('');setParty('');setAbbr('');await load();}};
+ const addResult=async()=>{if(!candidateId||!lga.trim()||!puCode.trim()||votes===''||!sourceName.trim()||!/^https?:\/\//i.test(sourceUrl.trim())){setMessage('Complete candidate, LGA, polling-unit code, vote count, source name and valid source URL.');return;}if(docUrl.trim()&&!/^https?:\/\//i.test(docUrl.trim())){setMessage('Result document link must be HTTP or HTTPS.');return;}setBusy(true);const {error}=await supabase.from('polling_unit_candidate_results').upsert({election_event_id:eventId,candidate_id:candidateId,state_name:stateName,lga_name:lga.trim(),ward_name:ward.trim()||null,polling_unit_code:puCode.trim(),polling_unit_name:puName.trim()||null,votes:Number(votes),source_name:sourceName.trim(),source_url:sourceUrl.trim(),result_document_url:docUrl.trim()||null,verification_status:'pending_review',verification_note:verifyNote.trim()||null},{onConflict:'election_event_id,candidate_id,polling_unit_code'});setBusy(false);setMessage(error?'Could not save result: '+error.message:'Result saved privately as pending review. It is not yet included in public totals.');if(!error){setLga('');setWard('');setPuCode('');setPuName('');setVotes('');setSourceUrl('');setDocUrl('');setVerifyNote('');await load();}};
+ const updateResult=async(item,status)=>{if(status==='published'&&(item.verification_note||'').trim().length<10){setMessage('Add a verification note of at least 10 characters before publishing.');return;}const now=new Date().toISOString();const {error}=await supabase.from('polling_unit_candidate_results').update({verification_status:status,verified_at:['verified','published'].includes(status)?now:null,published_at:status==='published'?now:null}).eq('id',item.id);setMessage(error?'Could not update result: '+error.message:'Result status saved. Published totals are shared by the app and website.');if(!error)await load();};
+ return <Panel title="Candidate & polling-unit result management">
+  <Text style={s.panelText}>These controls work against the shared database used by the website. Use only INEC-confirmed election dates, official candidate records and source-backed polling-unit result documents. New entries remain private until explicitly published.</Text>
+  <Text style={s.formLabel}>CREATE ELECTION EVENT</Text>
+  <TextInput value={title} onChangeText={setTitle} placeholder="Election event title" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={slug} onChangeText={setSlug} placeholder="Unique slug, e.g. 2027-presidential" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <View style={s.choiceWrap}>{[['national','National'],['state','State'],['fct','FCT']].map(([v,l])=><TouchableOpacity key={v} onPress={()=>setLevel(v)} style={[s.choiceChip,level===v&&s.choiceActive]}><Text style={[s.choiceText,level===v&&s.choiceTextActive]}>{l}</Text></TouchableOpacity>)}</View>
+  <TextInput value={scheduled} onChangeText={setScheduled} placeholder="INEC-confirmed date: YYYY-MM-DD" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={eventNote} onChangeText={setEventNote} placeholder="INEC schedule source / notice reference" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TouchableOpacity disabled={busy} onPress={createEvent} style={s.primaryButton}><Text style={s.primaryButtonText}>CREATE EVENT</Text></TouchableOpacity>
+  <Text style={s.formLabel}>SELECT EVENT</Text>
+  <View style={s.choiceWrap}>{events.map(e=><TouchableOpacity key={e.id} onPress={()=>setEventId(e.id)} style={[s.choiceChip,eventId===e.id&&s.choiceActive]}><Text style={[s.choiceText,eventId===e.id&&s.choiceTextActive]}>{e.title}</Text></TouchableOpacity>)}</View>
+  {!events.length?<Text style={s.formMessage}>No election events exist yet. Create one above using an official confirmed date.</Text>:null}
+  <Text style={s.formLabel}>ADD OFFICIAL CANDIDATE DIRECTORY ENTRY</Text>
+  <View style={s.choiceWrap}>{stateDirectory.map(x=><TouchableOpacity key={x.name} onPress={()=>setStateName(x.name)} style={[s.choiceChip,stateName===x.name&&s.choiceActive]}><Text style={[s.choiceText,stateName===x.name&&s.choiceTextActive]}>{x.name}</Text></TouchableOpacity>)}</View>
+  <TextInput value={candidateName} onChangeText={setCandidateName} placeholder="Candidate full name" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={party} onChangeText={setParty} placeholder="Party name" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={abbr} onChangeText={setAbbr} placeholder="Party abbreviation (optional)" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TouchableOpacity disabled={busy||!eventId} onPress={addCandidate} style={s.primaryButton}><Text style={s.primaryButtonText}>ADD CANDIDATE</Text></TouchableOpacity>
+  <Text style={s.formLabel}>ENTER POLLING-UNIT RESULT</Text>
+  <View style={s.choiceWrap}>{eligible.map(c=><TouchableOpacity key={c.id} onPress={()=>setCandidateId(c.id)} style={[s.choiceChip,candidateId===c.id&&s.choiceActive]}><Text style={[s.choiceText,candidateId===c.id&&s.choiceTextActive]}>{c.candidate_name} · {c.party_abbreviation||c.party_name}</Text></TouchableOpacity>)}</View>
+  {!eligible.length?<Text style={s.formMessage}>Add candidates for the selected event and state before entering votes.</Text>:null}
+  <TextInput value={lga} onChangeText={setLga} placeholder="LGA" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={ward} onChangeText={setWard} placeholder="Ward (optional)" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={puCode} onChangeText={setPuCode} placeholder="Polling-unit code" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={puName} onChangeText={setPuName} placeholder="Polling-unit name (optional)" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={votes} onChangeText={setVotes} placeholder="Candidate votes" keyboardType="number-pad" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={sourceName} onChangeText={setSourceName} placeholder="Source name" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={sourceUrl} onChangeText={setSourceUrl} placeholder="Source URL (https://…)" autoCapitalize="none" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={docUrl} onChangeText={setDocUrl} placeholder="Result document URL (optional)" autoCapitalize="none" placeholderTextColor="#6F8979" style={s.formInput}/>
+  <TextInput value={verifyNote} onChangeText={setVerifyNote} placeholder="Verification note" multiline placeholderTextColor="#6F8979" style={[s.formInput,s.formTextArea]}/>
+  <TouchableOpacity disabled={busy||!eligible.length} onPress={addResult} style={s.primaryButton}><Text style={s.primaryButtonText}>SAVE AS PENDING REVIEW</Text></TouchableOpacity>
+  <Text style={s.formLabel}>RESULT REVIEW & PUBLICATION</Text>
+  {results.map(item=><View key={item.id} style={s.updateCard}><Text style={s.updateHeadline}>{item.state_name} · {item.lga_name} · {item.polling_unit_code}</Text><Text style={s.updateSummary}>{item.election_candidates?.candidate_name||'Candidate'} · {Number(item.votes).toLocaleString()} votes</Text><Text style={s.updateMeta}>{item.source_name} · {item.verification_status}</Text><View style={s.choiceWrap}>{[['pending_review','Pending'],['verified','Verified'],['published','Publish'],['disputed','Disputed'],['rejected','Reject']].map(([v,l])=><TouchableOpacity key={v} disabled={busy} onPress={()=>updateResult(item,v)} style={s.choiceChip}><Text style={s.choiceText}>{l}</Text></TouchableOpacity>)}</View></View>)}
+  {!!message&&<Text style={s.formMessage}>{message}</Text>}
+  <TouchableOpacity onPress={load} style={s.secondaryButton}><Text style={s.secondaryButtonText}>REFRESH RESULT CONTROLS</Text></TouchableOpacity>
+ </Panel>;
+}
+
 function AdminControlRoom({user}) {
   const [isAdmin,setIsAdmin] = useState(false);
   const [checking,setChecking] = useState(true);
@@ -243,7 +295,7 @@ function AdminControlRoom({user}) {
   const statusOptions = [['pending_review','Pending'],['under_review','Under review'],['verified','Verified'],['disputed','Disputed'],['rejected','Rejected']];
   return <View>
     <SectionTitle right="AUTHORISED REVIEWERS">REPORT CONTROL ROOM</SectionTitle>
-    <OfficialUpdatePublisher user={user}/>
+    <OfficialUpdatePublisher user={user}/><CandidateResultAdmin/>
     <Panel title="Private moderation queue">
       <Text style={s.panelText}>Only authorised reviewers can access these submissions. Marking a report verified does not publish it to the public feed.</Text>
       <View style={s.choiceWrap}>{[['pending_review','Pending'],['under_review','Reviewing'],['verified','Verified'],['disputed','Disputed'],['rejected','Rejected'],['all','All']].map(([value,label])=><TouchableOpacity key={value} onPress={()=>setFilter(value)} style={[s.choiceChip,filter===value&&s.choiceActive]}><Text style={[s.choiceText,filter===value&&s.choiceTextActive]}>{label}</Text></TouchableOpacity>)}</View>
@@ -459,8 +511,8 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
- safe:{flex:1,backgroundColor:'#07130F'},header:{paddingHorizontal:16,paddingTop:16,paddingBottom:12,minHeight:80,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderBottomColor:'#193329'},
- brandRow:{flexDirection:'row',alignItems:'center',gap:9,flex:1,minWidth:0},brandLogo:{width:40,height:40,borderRadius:12,borderWidth:1,borderColor:'#D7B85A'},brand:{color:'#F4F8F5',fontSize:14,fontWeight:'900',letterSpacing:.7},green:{color:'#48C98C'},subBrand:{color:'#91A79A',fontSize:10,letterSpacing:1.2,marginTop:3},livePill:{flexDirection:'row',marginLeft:6,alignItems:'center',gap:5,paddingHorizontal:8,paddingVertical:6,borderRadius:20,backgroundColor:'#10291E'},dot:{width:6,height:6,borderRadius:3,backgroundColor:'#D7B85A'},liveText:{fontSize:10,color:'#D7B85A',fontWeight:'800',letterSpacing:.5},
+ safe:{flex:1,backgroundColor:'#07130F'},header:{paddingHorizontal:16,paddingTop:8,paddingBottom:10,minHeight:70,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderBottomColor:'#193329'},
+ brandRow:{flexDirection:'row',alignItems:'center',gap:9,flex:1,minWidth:0},brandLogo:{width:36,height:36,borderRadius:12,borderWidth:1,borderColor:'#D7B85A'},brand:{color:'#F4F8F5',fontSize:14,fontWeight:'900',letterSpacing:.7},green:{color:'#48C98C'},subBrand:{color:'#91A79A',fontSize:10,letterSpacing:1.2,marginTop:3},livePill:{flexDirection:'row',marginLeft:6,alignItems:'center',gap:5,paddingHorizontal:8,paddingVertical:6,borderRadius:20,backgroundColor:'#10291E'},dot:{width:6,height:6,borderRadius:3,backgroundColor:'#D7B85A'},liveText:{fontSize:10,color:'#D7B85A',fontWeight:'800',letterSpacing:.5},
  content:{padding:18,paddingBottom:30},eyebrow:{color:'#D7B85A',fontSize:11,fontWeight:'800',letterSpacing:1.8,marginTop:9},heading:{fontSize:32,color:'#F4F8F5',fontWeight:'900',marginTop:9},description:{fontSize:15,lineHeight:20,color:'#A6B7AC',marginTop:6},notice:{marginTop:18,padding:12,borderRadius:12,backgroundColor:'#11251C',borderWidth:1,borderColor:'#254B36',flexDirection:'row',gap:9},noticeIcon:{color:'#D7B85A',fontSize:16},noticeText:{color:'#C5D4CA',fontSize:11,lineHeight:15,flex:1,fontWeight:'600'},
  sectionHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:25,marginBottom:11},sectionTitle:{color:'#EAF1EC',fontSize:12,fontWeight:'900',letterSpacing:1.2},sectionMeta:{color:'#6F8C7A',fontSize:10,fontWeight:'800',letterSpacing:.8},
  cards:{flexDirection:'row',gap:10},metric:{flex:1,backgroundColor:'#102219',borderWidth:1,borderColor:'#234332',borderRadius:14,padding:14},metricLabel:{color:'#87A391',fontSize:10,fontWeight:'800',letterSpacing:.8},metricValue:{color:'#F4F8F5',fontSize:30,fontWeight:'900',marginTop:8},metricFoot:{color:'#8DA698',fontSize:11,marginTop:2},
