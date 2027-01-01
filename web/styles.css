@@ -32,3 +32,18 @@ main{min-height:65vh}
 .site-menu summary{min-width:96px;justify-content:center}
 @media(max-width:760px){.site-menu .menu-links{top:0;right:auto;left:0;width:min(320px,86vw);height:100dvh;max-height:100dvh;padding:20px 14px}.site-menu[open]::before{inset:0}.site-menu summary{padding:11px 14px}}
 @media(prefers-reduced-motion:reduce){.site-menu .menu-links{transition:none}}
+
+/* Result-entry controls and balanced, lower header alignment */
+.top{min-height:68px;padding:10px max(5vw,20px);align-items:center}
+.identity img{width:42px;height:42px}
+.result-admin{margin:22px 0;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.result-admin h3,.result-admin h4{color:var(--gold);margin:8px 0 12px}
+.admin-result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-result-grid form{min-width:0;padding:16px;background:#081b11;border:1px solid var(--line);border-radius:10px}
+.admin-result-grid form:last-child{grid-column:1/-1}
+.admin-result-grid label{display:block;color:#e7d18b;font-size:13px;font-weight:700;margin:10px 0}
+.admin-result-grid input,.admin-result-grid select,.admin-result-grid textarea,.result-admin .result-review-note,.result-admin .result-review-status{display:block;width:100%;margin-top:5px;background:#07180f;border:1px solid #315c3e;border-radius:8px;color:var(--white);padding:11px;font:inherit}
+.admin-result-grid textarea,.result-admin .result-review-note{resize:vertical}
+.result-admin .report-item{margin:10px 0}
+.result-admin .result-review-save{margin-top:10px}
+@media(max-width:760px){.top{min-height:64px;padding:9px 15px}.identity img{width:38px;height:38px}.admin-result-grid{grid-template-columns:1fr}.admin-result-grid form:last-child{grid-column:auto}.result-admin{padding:14px}}
