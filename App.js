@@ -283,7 +283,7 @@ function AdminControlRoom({user}) {
 
 function stateCountKey(value) { const n=String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.,]/g,''); if (['federal capital territory','abuja','fct','fct abuja'].includes(n)) return 'fct'; return n.replace(/\s+state$/,''); }
 
-function NationalMap({selectedState, onSelect, updates, citizenReports}) {
+function NationalMap({selectedState, onSelect, updates = [], citizenReports = []}) {
   const groups = [
     ['North West', ['Jigawa','Kaduna','Kano','Katsina','Kebbi','Sokoto','Zamfara']],
     ['North East', ['Adamawa','Bauchi','Borno','Gombe','Taraba','Yobe']],
